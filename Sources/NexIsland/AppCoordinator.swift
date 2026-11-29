@@ -1,6 +1,8 @@
 import AppKit
 import NexIslandCalendar
 import NexIslandCore
+import NexIslandMusic
+import NexIslandMusicBridge
 import NexIslandNotch
 import NexIslandNotifications
 import NexIslandPersistence
@@ -39,6 +41,7 @@ final class AppCoordinator {
     private var todoModule: TodoModule?
     private var calendarModule: CalendarModule?
     private var pomodoroModule: PomodoroModule?
+    private var musicModule: MusicModule?
 
     init(metrics: IslandMetrics = .default) {
         self.metrics = metrics
@@ -88,7 +91,7 @@ final class AppCoordinator {
 
     // MARK: Features
 
-    /// Builds the three Phase 2 modules and registers them in dashboard order.
+    /// Builds the feature modules and registers them in dashboard order.
     ///
     /// Each gets domain protocols, never the concrete adapters, which is what
     /// keeps the feature targets independent of SwiftData, UserNotifications and
@@ -110,13 +113,21 @@ final class AppCoordinator {
             notifications: notifications
         )
 
+        let scriptRunner = AppleScriptRunner()
+        let music = MusicModule(providers: [
+            ScriptingMusicProvider.appleMusic(runner: scriptRunner),
+            ScriptingMusicProvider.spotify(runner: scriptRunner)
+        ])
+
         viewModel.modules.register(todo)
         viewModel.modules.register(calendar)
         viewModel.modules.register(pomodoro)
+        viewModel.modules.register(music)
 
         todoModule = todo
         calendarModule = calendar
         pomodoroModule = pomodoro
+        musicModule = music
     }
 
     /// Opens the store on disk, falling back to memory if that fails.
@@ -149,6 +160,7 @@ final class AppCoordinator {
         pomodoroModule?.refresh()
         calendarModule?.refresh()
         todoModule?.reload()
+        musicModule?.refresh()
     }
 
     // MARK: Wiring

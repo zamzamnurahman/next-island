@@ -37,6 +37,13 @@ let package = Package(
             dependencies: ["NexIslandCore"]
         ),
 
+        /// Apple Music and Spotify adapters: distributed notifications for
+        /// following playback, AppleScript for artwork and controls.
+        .target(
+            name: "NexIslandMusicBridge",
+            dependencies: ["NexIslandCore"]
+        ),
+
         /// Screen / notch discovery. Maps AppKit's NSScreen onto Core value types.
         .target(
             name: "NexIslandNotch",
@@ -77,6 +84,10 @@ let package = Package(
             name: "NexIslandPomodoro",
             dependencies: ["NexIslandCore", "NexIslandShell"]
         ),
+        .target(
+            name: "NexIslandMusic",
+            dependencies: ["NexIslandCore", "NexIslandShell"]
+        ),
 
         // MARK: Application
 
@@ -87,12 +98,14 @@ let package = Package(
                 "NexIslandCore",
                 "NexIslandPersistence",
                 "NexIslandNotifications",
+                "NexIslandMusicBridge",
                 "NexIslandNotch",
                 "NexIslandShell",
                 "NexIslandWindow",
                 "NexIslandTodo",
                 "NexIslandCalendar",
-                "NexIslandPomodoro"
+                "NexIslandPomodoro",
+                "NexIslandMusic"
             ]
         ),
 
@@ -110,6 +123,10 @@ let package = Package(
             name: "NexIslandPersistenceTests",
             dependencies: ["NexIslandPersistence", "NexIslandCore"]
         ),
+        .testTarget(
+            name: "NexIslandMusicBridgeTests",
+            dependencies: ["NexIslandMusicBridge", "NexIslandCore"]
+        ),
 
         /// Drives the feature modules end to end against in-memory adapters,
         /// and renders their SwiftUI bodies, which no amount of pure-domain
@@ -122,7 +139,8 @@ let package = Package(
                 "NexIslandPersistence",
                 "NexIslandTodo",
                 "NexIslandCalendar",
-                "NexIslandPomodoro"
+                "NexIslandPomodoro",
+                "NexIslandMusic"
             ]
         )
     ]

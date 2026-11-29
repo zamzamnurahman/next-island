@@ -4,8 +4,9 @@
 
 A native macOS productivity companion that lives in the MacBook notch area.
 This repository contains **Phase 1 — Project Foundation** and **Phase 2 —
-Productivity Core**: a working floating notch interface with Tasks, Calendar and
-Focus modules, local persistence and notifications.
+Productivity Core** and **Phase 3 — Music**: a working floating notch interface
+with Tasks, Calendar, Focus and Music modules, local persistence and
+notifications.
 
 ## Status
 
@@ -13,13 +14,13 @@ Focus modules, local persistence and notifications.
 |---|---|---|
 | 1 | Project foundation, notch detection, floating panel, compact/expanded modes | ✅ Done |
 | 2 | Todo, Calendar, Pomodoro, persistence, notifications, navigation | ✅ Done |
-| 3 | Music integration (Apple Music, Spotify) | Not started |
+| 3 | Music integration (Apple Music, Spotify) | ✅ Done |
 | 4 | Settings, theming, shortcuts, launch at login | Not started |
 | 5 | Weather, Notes, System Monitor, Clipboard, statistics | Not started |
 | 6 | Testing, optimization, signing, notarization | Not started |
 
-173 unit tests cover the domain rules, the stores, the feature modules and the
-SwiftUI bodies.
+212 unit tests cover the domain rules, the stores, the adapters, the feature
+modules and the SwiftUI bodies.
 
 ## Requirements
 
@@ -65,13 +66,16 @@ notifications.
 
 ### Permissions
 
-Both prompts are asked for at the moment they are first needed, never at launch:
+Every prompt is asked for at the moment it is first needed, never at launch:
 
 - **Calendar** — the Calendar tab asks when you first open it. Full access is
   needed to read your agenda; add-only access still allows creating events, and
   the tab says so.
 - **Notifications** — asked the first time an alert is actually armed (a
   Pomodoro started, or an event reminder).
+- **Automation (Music, Spotify)** — asked the first time you press a playback
+  control or **Connect** in the Music tab. Following what is playing needs no
+  permission at all; only artwork, an exact position and the controls do.
 
 All data stays on the Mac. There is no account, no backend and no network use.
 
@@ -123,6 +127,18 @@ is closed is recorded at its real end time on next launch. There is no repeating
 timer anywhere: one `Task` sleeps until the phase is due, and a notification is
 armed for the same moment.
 
+### Music (Phase 3)
+
+Follows Apple Music and Spotify: artwork, title, artist and album, a progress
+bar, and previous / play-pause / next. When both are open, whichever is playing
+wins, and between two playing apps the one you touched last. The compact bar
+shows a tiny cover and a level meter while music plays.
+
+It **listens** rather than polls. Both players broadcast a distributed
+notification on every change, which carries the track and needs no permission;
+AppleScript is used only for what the broadcast lacks, and only once you have
+allowed it. NexIsland never launches a player that is not already running.
+
 ## Project layout
 
 SwiftPM requires `Sources/<TargetName>/`, so the plan's proposed folder names map
@@ -146,18 +162,21 @@ Sources/
 │
 ├── NexIslandPersistence/   SwiftData + UserDefaults adapters
 ├── NexIslandNotifications/ UserNotifications adapter
+├── NexIslandMusicBridge/   Apple Music + Spotify adapters
 ├── NexIslandNotch/         NSScreen → ScreenSnapshot
 ├── NexIslandShell/         Island chrome, IslandModule seam, shared components
 ├── NexIslandWindow/        The floating NSPanel
 ├── NexIslandTodo/          Tasks feature
 ├── NexIslandCalendar/      Calendar feature (EventKit adapter lives here)
 ├── NexIslandPomodoro/      Focus feature
+├── NexIslandMusic/         Music feature
 └── NexIsland/              Entry point + composition root
 
 Tests/
 ├── NexIslandCoreTests/        Pure domain rules
 ├── NexIslandNotchTests/       NSScreen mapping
 ├── NexIslandPersistenceTests/ Store round-trips, in-memory SwiftData
+├── NexIslandMusicBridgeTests/ Player reply parsing, real AppleScript execution
 └── NexIslandFeatureTests/     Feature modules against in-memory adapters,
                                plus SwiftUI body rendering
 

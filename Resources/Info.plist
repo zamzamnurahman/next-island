@@ -28,6 +28,8 @@
     <string>NexIsland shows today's agenda and counts down to your next event in the notch. Your calendar data stays on this Mac.</string>
     <key>NSCalendarsWriteOnlyAccessUsageDescription</key>
     <string>NexIsland adds events you create from the notch to your default calendar.</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>NexIsland shows artwork and lets you play, pause and skip tracks in Music and Spotify from the notch.</string>
     <key>NSCalendarsUsageDescription</key>
     <string>NexIsland shows today's agenda and counts down to your next event in the notch. Your calendar data stays on this Mac.</string>
     <key>NSHighResolutionCapable</key>

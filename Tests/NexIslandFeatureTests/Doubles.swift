@@ -191,3 +191,56 @@ final class TestClock {
         { [self] in now }
     }
 }
+
+/// A music player the test controls.
+@MainActor
+final class StubMusicProvider: MusicProviding {
+
+    let source: MusicSource
+    var status: MusicProviderStatus
+    var nowPlaying: NowPlaying?
+    var automation: AutomationPermission
+    var automationAfterPrompt: AutomationPermission = .granted
+
+    private(set) var commands: [MusicCommand] = []
+    private(set) var refreshes: [Bool] = []
+    private var handler: (@MainActor (MusicSource) -> Void)?
+
+    init(
+        _ source: MusicSource,
+        status: MusicProviderStatus = .notRunning,
+        nowPlaying: NowPlaying? = nil,
+        automation: AutomationPermission = .granted
+    ) {
+        self.source = source
+        self.status = status
+        self.nowPlaying = nowPlaying
+        self.automation = automation
+    }
+
+    func refresh(allowPrompt: Bool) async {
+        refreshes.append(allowPrompt)
+        if allowPrompt, automation == .notDetermined {
+            automation = automationAfterPrompt
+        }
+    }
+
+    func perform(_ command: MusicCommand) async {
+        commands.append(command)
+        if command == .playPause, var track = nowPlaying {
+            track.state = track.isPlaying ? .paused : .playing
+            nowPlaying = track
+        }
+    }
+
+    func observeChanges(_ handler: @escaping @MainActor (MusicSource) -> Void) {
+        self.handler = handler
+    }
+
+    /// The player broadcast a change.
+    func broadcast(_ track: NowPlaying?, status: MusicProviderStatus? = nil) {
+        nowPlaying = track
+        self.status = status ?? (track == nil ? .stopped : .active)
+        handler?(source)
+    }
+}

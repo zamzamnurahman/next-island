@@ -405,11 +405,78 @@ server session and leaves nothing behind between tests.
 
 ---
 
+# Phase 3 — Music
+
+---
+
+## 22. Listen to the players; script them only when allowed
+
+**Decision.** `ScriptingMusicProvider` has two channels. *Passive*: each
+player's distributed notification (`com.apple.Music.playerInfo`,
+`com.spotify.client.PlaybackStateChanged`) is parsed into `NowPlaying`.
+*Active*: AppleScript, for artwork, an exact position and the controls.
+
+The active channel runs only when Automation permission is already granted —
+checked with `AEDeterminePermissionToAutomateTarget(…, askUserIfNeeded: false)`,
+which never prompts — or when the user does something that needs it: presses a
+control, or **Connect**.
+
+**Why.** The plan asks to avoid excessive polling, and the broadcasts make
+polling unnecessary: they arrive on every play, pause and track change, and
+need no permission. That also means the island follows music from the moment it
+launches without asking for anything — consistent with decision 17. Prompting
+for Automation at launch, just because Music happened to be open, would be the
+worst-timed prompt in the app.
+
+**Cost.** Apple Music's broadcast carries no position, so it is *estimated*: a
+resumed track continues from where the last reading left it, a new track starts
+at zero. A seek inside Music is not broadcast, so the bar can drift until the
+next reading; with permission granted, every broadcast triggers one, and opening
+the dashboard always does.
+
+---
+
+## 23. Apple Events run off the main thread, and never launch a player
+
+**Decision.** `AppleScriptRunner` owns one serial queue. Every script runs there
+and its reply is converted into the `Sendable` `AppleScriptValue` before leaving
+it. Before any script, the provider checks that the player is running.
+
+**Why.** `NSAppleScript` blocks until the target app replies — and the first
+time, until the user answers the consent prompt. On the main actor that would
+freeze the island for as long as the prompt stays up. One serial queue also
+keeps `NSAppleScript` on a single thread, which it expects.
+
+The running check matters more than it looks: `tell application "Spotify"` to
+an app that is not running **launches it**. A status read must never do that.
+
+The scripts address players by bundle identifier (`application id "…"`) rather
+than by name, so a renamed or localised app still resolves, and both status
+scripts reply with the same list shape so one parser serves both.
+
+---
+
+## 24. Identities are normalised across channels
+
+**Decision.** Apple Music broadcasts a track's persistent ID as a signed 64-bit
+integer; AppleScript reports the same ID as 16 hex digits. The parser converts
+the broadcast form into the AppleScript form.
+
+**Why.** Without it, a broadcast and a scripted reading of the *same* track
+disagree on its identity: artwork would be re-fetched on every pause, and a
+resumed track would restart its progress bar at zero. Both are tested.
+
+---
+
 ## Open questions for later phases
 
-- **Mini Activity mode** (plan §3.3) is partly answered by the compact
-  accessories (decision 19). Revisit it in Phase 3 with music as a second live
-  activity, as a third `IslandState` plus a size in `PanelLayout`.
+- **Mini Activity mode** (plan §3.3). With music as a second live activity
+  the compact accessories still carry it: a running Pomodoro and playing music
+  fit side by side in the shoulders. A larger transient pill (track change
+  announcements, say) would be the reason to add a third `IslandState`; nothing
+  in the plan needs one yet.
+- **Seeking and volume.** Neither is in the plan's feature list. Both are one
+  AppleScript command each when wanted.
 - **Hover-to-peek** is not implemented. The compact bar only brightens its
   chevron on hover; opening still needs a click.
 - **Per-display islands.** One island on one display today. Multiple displays

@@ -1,5 +1,6 @@
 import AppKit
 @testable import NexIslandCalendar
+@testable import NexIslandMusic
 import NexIslandCore
 @testable import NexIslandPomodoro
 import NexIslandShell
@@ -275,6 +276,40 @@ final class DashboardRenderingTests: XCTestCase {
             )
             render(PomodoroWidgetView(viewModel: viewModel))
         }
+    }
+
+    // MARK: Music
+
+    func testTheMusicDashboardRendersEveryState() {
+        let playing = NowPlaying(
+            source: .spotify, trackID: "1", title: "A fairly long track title that wraps",
+            artist: "Artist", album: "Album", duration: 240, position: 30, state: .playing,
+            artworkData: Data([0x00, 0x01])  // not an image: exercises the fallback
+        )
+
+        let states: [(StubMusicProvider, NowPlaying?)] = [
+            (StubMusicProvider(.appleMusic, status: .notInstalled), nil),
+            (StubMusicProvider(.appleMusic, status: .notRunning), nil),
+            (StubMusicProvider(.appleMusic, status: .stopped), nil),
+            (StubMusicProvider(.spotify, status: .active, automation: .granted), playing),
+            (StubMusicProvider(.spotify, status: .active, automation: .notDetermined), playing),
+            (StubMusicProvider(.spotify, status: .active, automation: .denied), playing)
+        ]
+
+        for (provider, track) in states {
+            let viewModel = MusicViewModel(providers: [provider])
+            if let track { provider.broadcast(track) }
+            render(MusicWidgetView(viewModel: viewModel))
+        }
+
+        var paused = playing
+        paused.state = .paused
+        paused.duration = 0
+        let provider = StubMusicProvider(.appleMusic)
+        let viewModel = MusicViewModel(providers: [provider])
+        provider.broadcast(paused)
+        render(MusicWidgetView(viewModel: viewModel))
+        render(MusicCompactAccessory(track: playing), size: CGSize(width: 60, height: 20))
     }
 
     // MARK: Compact accessories
