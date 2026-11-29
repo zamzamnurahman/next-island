@@ -10,7 +10,6 @@ final class PreferencesStoreTests: XCTestCase {
     private var suiteName: String!
 
     override func setUp() async throws {
-        try await super.setUp()
         suiteName = "NexIslandTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
     }
@@ -18,7 +17,6 @@ final class PreferencesStoreTests: XCTestCase {
     override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suiteName)
         defaults = nil
-        try await super.tearDown()
     }
 
     func testDefaultsMatchTheProductPlan() {

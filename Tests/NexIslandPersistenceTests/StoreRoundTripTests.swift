@@ -11,13 +11,11 @@ final class StoreRoundTripTests: XCTestCase {
     private var stack: IslandDataStack!
 
     override func setUp() async throws {
-        try await super.setUp()
         stack = try IslandDataStack(inMemory: true)
     }
 
     override func tearDown() async throws {
         stack = nil
-        try await super.tearDown()
     }
 
     // MARK: Tasks

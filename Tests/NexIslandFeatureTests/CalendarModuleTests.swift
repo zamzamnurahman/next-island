@@ -11,7 +11,6 @@ final class CalendarModuleTests: XCTestCase {
     private var clock: TestClock!
 
     override func setUp() async throws {
-        try await super.setUp()
         provider = StubCalendarProvider()
         notifications = StubNotificationScheduler()
         clock = TestClock(now: TestClock.date(2026, 11, 25, 12, 0))

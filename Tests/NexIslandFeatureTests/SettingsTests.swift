@@ -33,7 +33,6 @@ final class SettingsTests: XCTestCase {
     ]
 
     override func setUp() async throws {
-        try await super.setUp()
         preferences = InMemoryPreferencesStore()
         launch = StubLaunchAtLogin()
         applied = []

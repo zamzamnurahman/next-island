@@ -24,7 +24,6 @@ final class DashboardRenderingTests: XCTestCase {
     private var calendarProvider: StubCalendarProvider!
 
     override func setUp() async throws {
-        try await super.setUp()
         _ = NSApplication.shared
         preferences = InMemoryPreferencesStore()
         taskStore = InMemoryTaskStore()
