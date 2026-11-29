@@ -293,19 +293,27 @@ final class SystemMonitorModuleTests: XCTestCase {
 final class InsightsModuleTests: XCTestCase {
 
     func testTheSummaryReadsEveryStoreThroughItsPort() throws {
-        let tasks = InMemoryTaskStore(tasks: [TodoTask(title: "Due", dueDate: Date().addingTimeInterval(3600))])
-        let sessions = InMemorySessionStore(calendar: .current)
-        try sessions.record(CompletedPomodoroSession(phase: .focus, startedAt: Date().addingTimeInterval(-1500), endedAt: Date(), plannedDuration: 1500, ranToCompletion: true))
+        // A fixed midday: "an hour from now" taken from the wall clock lands
+        // on tomorrow whenever the suite runs late in the evening — which is
+        // exactly when CI first ran it.
+        let now = TestClock.date(2026, 11, 25, 12, 0)
+        let tasks = InMemoryTaskStore(tasks: [TodoTask(title: "Due", dueDate: now.addingTimeInterval(3600))])
+        let sessions = InMemorySessionStore(calendar: TestClock.calendar)
+        try sessions.record(CompletedPomodoroSession(phase: .focus, startedAt: now.addingTimeInterval(-1500), endedAt: now, plannedDuration: 1500, ranToCompletion: true))
         let calendar = StubCalendarProvider()
-        calendar.storedEvents = [CalendarEvent(id: "1", title: "Soon", startDate: Date().addingTimeInterval(1800), endDate: Date().addingTimeInterval(3600))]
+        calendar.storedEvents = [CalendarEvent(id: "1", title: "Soon", startDate: now.addingTimeInterval(1800), endDate: now.addingTimeInterval(3600))]
 
-        let viewModel = InsightsViewModel(tasks: tasks, sessions: sessions, calendarProvider: calendar)
+        let viewModel = InsightsViewModel(
+            tasks: tasks, sessions: sessions, calendarProvider: calendar,
+            calendar: TestClock.calendar, clock: { now }
+        )
 
         XCTAssertEqual(viewModel.summary?.focusSessions, 1)
         XCTAssertEqual(viewModel.summary?.tasksOpen, 1)
         XCTAssertTrue(viewModel.calendarConnected)
         XCTAssertEqual(viewModel.week?.days.count, 7)
         XCTAssertEqual(viewModel.week?.streak, 1)
+        XCTAssertEqual(viewModel.summary?.nextEvent?.title, "Soon")
     }
 
     func testWithoutCalendarAccessTheSummaryStillWorks() {
