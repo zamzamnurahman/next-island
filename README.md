@@ -4,9 +4,9 @@
 
 A native macOS productivity companion that lives in the MacBook notch area.
 This repository contains **Phase 1 — Project Foundation** and **Phase 2 —
-Productivity Core** and **Phase 3 — Music**: a working floating notch interface
-with Tasks, Calendar, Focus and Music modules, local persistence and
-notifications.
+Productivity Core**, **Phase 3 — Music** and **Phase 4 — Customization**: a
+working floating notch interface with Tasks, Calendar, Focus and Music modules,
+local persistence, notifications and a settings window.
 
 ## Status
 
@@ -15,11 +15,11 @@ notifications.
 | 1 | Project foundation, notch detection, floating panel, compact/expanded modes | ✅ Done |
 | 2 | Todo, Calendar, Pomodoro, persistence, notifications, navigation | ✅ Done |
 | 3 | Music integration (Apple Music, Spotify) | ✅ Done |
-| 4 | Settings, theming, shortcuts, launch at login | Not started |
+| 4 | Settings, theming, shortcuts, launch at login | ✅ Done |
 | 5 | Weather, Notes, System Monitor, Clipboard, statistics | Not started |
 | 6 | Testing, optimization, signing, notarization | Not started |
 
-212 unit tests cover the domain rules, the stores, the adapters, the feature
+243 unit tests cover the domain rules, the stores, the adapters, the feature
 modules and the SwiftUI bodies.
 
 ## Requirements
@@ -45,8 +45,21 @@ Xcode users can open the package directly — `open Package.swift` — and build
 run the `NexIsland` scheme.
 
 NexIsland runs as an accessory app: no Dock icon and no app menu. The menu bar
-item is the entry point — **Open NexIsland**, **Re-detect Display**, and
-**Quit NexIsland**.
+item is the entry point — **Open NexIsland**, **Re-detect Display**,
+**Settings…** and **Quit NexIsland**.
+
+### Keyboard
+
+| Shortcut | Where | Does |
+|---|---|---|
+| ⌥⌘I (configurable) | anywhere | Show or hide the island |
+| ⌘1 – ⌘9 | open dashboard | Jump to a tab |
+| ⌘, | open dashboard, menu bar item | Settings |
+| Esc | open dashboard | Collapse |
+| Space | Music tab | Play / pause |
+
+The global shortcut uses Carbon's `RegisterEventHotKey`, which needs no
+Accessibility or Input Monitoring permission.
 
 ### Running unbundled
 
@@ -139,6 +152,22 @@ notification on every change, which carries the track and needs no permission;
 AppleScript is used only for what the broadcast lacks, and only once you have
 allowed it. NexIsland never launches a player that is not already running.
 
+### Settings (Phase 4)
+
+A standard macOS settings window, from the gear in the dashboard, the menu bar
+item, or ⌘,. Changes apply as they are made.
+
+- **Appearance:** dark (blends into the bezel) or match system, and six accents.
+- **Dashboard:** show, hide and reorder modules. Hidden modules keep running and
+  keep their data; the last visible module cannot be hidden.
+- **Keyboard:** the global shortcut, from a list of presets that do not collide
+  with standard macOS shortcuts. A combination another app already owns is
+  reported rather than silently ignored.
+- **Notifications:** Focus alerts and event reminders on or off, and how long
+  before an event to be reminded.
+- **Launch at login** through `SMAppService`, including the case where macOS
+  wants the user to approve it in Login Items.
+
 ## Project layout
 
 SwiftPM requires `Sources/<TargetName>/`, so the plan's proposed folder names map
@@ -163,6 +192,7 @@ Sources/
 ├── NexIslandPersistence/   SwiftData + UserDefaults adapters
 ├── NexIslandNotifications/ UserNotifications adapter
 ├── NexIslandMusicBridge/   Apple Music + Spotify adapters
+├── NexIslandSystem/        Launch at login + global shortcut adapters
 ├── NexIslandNotch/         NSScreen → ScreenSnapshot
 ├── NexIslandShell/         Island chrome, IslandModule seam, shared components
 ├── NexIslandWindow/        The floating NSPanel
@@ -170,6 +200,7 @@ Sources/
 ├── NexIslandCalendar/      Calendar feature (EventKit adapter lives here)
 ├── NexIslandPomodoro/      Focus feature
 ├── NexIslandMusic/         Music feature
+├── NexIslandSettings/      Settings window (Core only)
 └── NexIsland/              Entry point + composition root
 
 Tests/
@@ -177,6 +208,7 @@ Tests/
 ├── NexIslandNotchTests/       NSScreen mapping
 ├── NexIslandPersistenceTests/ Store round-trips, in-memory SwiftData
 ├── NexIslandMusicBridgeTests/ Player reply parsing, real AppleScript execution
+├── NexIslandSystemTests/      Hot-key registration, launch-at-login guard
 └── NexIslandFeatureTests/     Feature modules against in-memory adapters,
                                plus SwiftUI body rendering
 

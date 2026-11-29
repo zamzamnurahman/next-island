@@ -44,6 +44,12 @@ let package = Package(
             dependencies: ["NexIslandCore"]
         ),
 
+        /// Launch at login (SMAppService) and the global shortcut (Carbon).
+        .target(
+            name: "NexIslandSystem",
+            dependencies: ["NexIslandCore"]
+        ),
+
         /// Screen / notch discovery. Maps AppKit's NSScreen onto Core value types.
         .target(
             name: "NexIslandNotch",
@@ -89,6 +95,13 @@ let package = Package(
             dependencies: ["NexIslandCore", "NexIslandShell"]
         ),
 
+        /// The settings window. Depends on Core only: it edits settings and
+        /// talks to system ports, and never touches a feature.
+        .target(
+            name: "NexIslandSettings",
+            dependencies: ["NexIslandCore"]
+        ),
+
         // MARK: Application
 
         /// Entry point + composition root: the only place that knows every layer.
@@ -99,13 +112,15 @@ let package = Package(
                 "NexIslandPersistence",
                 "NexIslandNotifications",
                 "NexIslandMusicBridge",
+                "NexIslandSystem",
                 "NexIslandNotch",
                 "NexIslandShell",
                 "NexIslandWindow",
                 "NexIslandTodo",
                 "NexIslandCalendar",
                 "NexIslandPomodoro",
-                "NexIslandMusic"
+                "NexIslandMusic",
+                "NexIslandSettings"
             ]
         ),
 
@@ -124,6 +139,10 @@ let package = Package(
             dependencies: ["NexIslandPersistence", "NexIslandCore"]
         ),
         .testTarget(
+            name: "NexIslandSystemTests",
+            dependencies: ["NexIslandSystem", "NexIslandCore"]
+        ),
+        .testTarget(
             name: "NexIslandMusicBridgeTests",
             dependencies: ["NexIslandMusicBridge", "NexIslandCore"]
         ),
@@ -140,7 +159,9 @@ let package = Package(
                 "NexIslandTodo",
                 "NexIslandCalendar",
                 "NexIslandPomodoro",
-                "NexIslandMusic"
+                "NexIslandMusic",
+                "NexIslandSettings",
+                "NexIslandSystem"
             ]
         )
     ]

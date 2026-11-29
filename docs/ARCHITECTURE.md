@@ -468,6 +468,68 @@ resumed track would restart its progress bar at zero. Both are tested.
 
 ---
 
+# Phase 4 — Customization
+
+---
+
+## 25. Settings gate behaviour from the outside
+
+**Decision.** Features know nothing about settings. Turning an alert category
+off wraps the system scheduler in `GatedNotificationScheduler`, which asks
+`IslandSettings.allowsNotification(id:)` and cancels instead of scheduling.
+Module visibility and order live in `IslandViewModel`; theme travels through
+the existing `\.islandTheme` environment.
+
+**Why.** Every feature would otherwise need a settings dependency, and each new
+setting would touch several targets. As built, adding Phase 4 changed one line
+in the Pomodoro and Calendar view models — the notification identifiers moved
+into `IslandNotificationID` so the gate can categorise them.
+
+---
+
+## 26. Settings decode field by field
+
+**Decision.** `IslandSettings.init(from:)` decodes every field independently
+with its own default.
+
+**Why.** Synthesised `Codable` fails the *whole* value if one field is missing
+or unrecognised, so a settings blob from an older build — or one with a new
+accent added later — would silently reset every preference. Tested both ways.
+
+---
+
+## 27. A global shortcut without a permission prompt
+
+**Decision.** `CarbonHotKeyRegistrar` uses `RegisterEventHotKey`, and offers a
+list of presets rather than a key recorder.
+
+**Why.** It is the one global-shortcut API that needs neither Accessibility nor
+Input Monitoring: the system delivers only the registered combination instead
+of letting the app see the keyboard. An `NSEvent` global key monitor would
+require exactly the prompt NexIsland avoids everywhere else.
+
+Presets rather than a recorder: each one is known not to collide with a
+standard macOS shortcut, and needs no modifier-less validation. If another app
+already owns one, registration fails and the settings window says so.
+
+**Cost.** A C callback cannot capture, so the registrar passes itself as
+unretained user data. That is safe because the coordinator owns it for the life
+of the app.
+
+---
+
+## 28. Dark means dark controls
+
+**Decision.** On the dark surface `IslandRootView` forces `colorScheme = .dark`.
+Hard-coded white fills became `theme.fill(_:)`, which follows the system on the
+adaptive surface.
+
+**Why.** A system in light mode would otherwise draw menus, date pickers and
+toggles light on a black island. The adaptive surface made the opposite bug
+visible: translucent white fills disappear on a light background.
+
+---
+
 ## Open questions for later phases
 
 - **Mini Activity mode** (plan §3.3). With music as a second live activity
@@ -492,9 +554,10 @@ resumed track would restart its progress bar at zero. Both are tested.
 - **Task search and bulk editing.** The list is a day's work, not an inbox. If
   task counts grow past a screenful, filtering by category and a search field
   are the next things it needs.
-- **Settings** (`IslandMetrics`, theme, chosen display, reminder lead time) is
-  Phase 4's. Pomodoro durations and the cycle length are already editable in the
-  Focus tab and persisted; the rest are still code-level defaults.
+- **Geometry settings.** Theme, layout, shortcut and alerts are user settings
+  now; `IslandMetrics` (dashboard size, shoulder width) and the choice of
+  display are still code-level defaults. They are the next candidates if users
+  ask.
 - **Recurring-event identity.** Each occurrence of a repeating event is
   identified by `eventIdentifier` plus its start date, which is enough for list
   identity but not for editing a single occurrence. Editing events is not in

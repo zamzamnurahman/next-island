@@ -33,7 +33,7 @@ struct TodoRowView: View {
         .padding(.vertical, 6)
         .background {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.white.opacity(isEditing ? 0.07 : (isHovering ? 0.05 : 0)))
+                .fill(theme.fill(isEditing ? 0.07 : (isHovering ? 0.05 : 0)))
         }
         .onHover { hovering in
             withAnimation(IslandAnimation.hover) { isHovering = hovering }

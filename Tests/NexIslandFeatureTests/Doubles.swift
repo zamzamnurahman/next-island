@@ -98,6 +98,7 @@ final class InMemoryPreferencesStore: PreferencesStoring {
     var activePomodoroSession: PomodoroSession?
     var selectedModuleID: String?
     var todoFilter: TodoFilter = .today
+    var islandSettings: IslandSettings = .default
 }
 
 /// In-memory task store, including a failure mode so error handling can be

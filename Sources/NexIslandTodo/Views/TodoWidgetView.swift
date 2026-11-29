@@ -86,7 +86,7 @@ struct TodoWidgetView: View {
         .padding(.vertical, 7)
         .background {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Color.white.opacity(0.06))
+                .fill(theme.fill(0.06))
                 .overlay {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
                         .stroke(isDraftFocused ? theme.accent.opacity(0.6) : theme.hairline, lineWidth: 1)

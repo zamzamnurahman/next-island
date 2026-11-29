@@ -17,7 +17,7 @@ struct IslandIconButton: View {
                 .foregroundStyle(theme.textPrimary)
                 .frame(width: 22, height: 22)
                 .background {
-                    Circle().fill(Color.white.opacity(isHovering ? 0.16 : 0.08))
+                    Circle().fill(theme.fill(isHovering ? 0.16 : 0.08))
                 }
         }
         .buttonStyle(.plain)

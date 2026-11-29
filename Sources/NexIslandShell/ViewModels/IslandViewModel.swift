@@ -29,6 +29,10 @@ public final class IslandViewModel {
     /// cannot leave the dashboard blank.
     public var selectedModuleID: String?
 
+    /// Preferred tab order and hidden modules, from settings.
+    public var moduleOrder: [String] = []
+    public var hiddenModuleIDs: Set<String> = []
+
     // MARK: Intent
 
     public var onToggle: (() -> Void)?
@@ -38,6 +42,8 @@ public final class IslandViewModel {
 
     /// Fired when the user picks a dashboard tab, so the choice can be stored.
     public var onSelectModule: ((String) -> Void)?
+
+    public var onOpenSettings: (() -> Void)?
 
     public init(
         metrics: IslandMetrics = .default,
@@ -53,12 +59,23 @@ public final class IslandViewModel {
 
     // MARK: Module selection
 
+    /// Modules shown in the dashboard, in the user's order.
+    public var visibleModules: [any IslandModule] {
+        let ids = ModuleArrangement.visible(
+            modules.modules.map(\.id),
+            preferred: moduleOrder,
+            hidden: hiddenModuleIDs
+        )
+        return ids.compactMap { modules.module(id: $0) }
+    }
+
     /// The module whose content the dashboard should render.
     public var selectedModule: (any IslandModule)? {
-        if let selectedModuleID, let module = modules.module(id: selectedModuleID) {
+        let visible = visibleModules
+        if let selectedModuleID, let module = visible.first(where: { $0.id == selectedModuleID }) {
             return module
         }
-        return modules.modules.first
+        return visible.first
     }
 
     public func selectModule(id: String) {
@@ -71,6 +88,7 @@ public final class IslandViewModel {
     /// to what the shoulders can actually fit.
     public func compactAccessories(limit: Int = 2) -> [(id: String, view: AnyView)] {
         modules.compactOrder
+            .filter { !hiddenModuleIDs.contains($0.id) }
             .compactMap { module in
                 module.compactAccessory().map { (id: module.id, view: $0) }
             }

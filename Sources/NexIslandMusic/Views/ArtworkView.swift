@@ -23,7 +23,7 @@ struct ArtworkView: View {
             } else {
                 ZStack {
                     LinearGradient(
-                        colors: [MusicSourceStyle.tint(for: source).opacity(0.55), Color.white.opacity(0.06)],
+                        colors: [MusicSourceStyle.tint(for: source).opacity(0.55), theme.fill(0.06)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )

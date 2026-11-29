@@ -7,7 +7,9 @@ import NexIslandNotch
 import NexIslandNotifications
 import NexIslandPersistence
 import NexIslandPomodoro
+import NexIslandSettings
 import NexIslandShell
+import NexIslandSystem
 import NexIslandTodo
 import NexIslandWindow
 import SwiftUI
@@ -32,7 +34,12 @@ final class AppCoordinator {
     // MARK: Infrastructure
 
     private let preferences: UserDefaultsPreferencesStore
-    private let notifications: UserNotificationScheduler
+    private let systemNotifications: UserNotificationScheduler
+    /// What features get: the system scheduler behind the user's alert settings.
+    private let notifications: GatedNotificationScheduler
+    private let launchAtLogin = SMAppServiceLaunchAtLogin()
+    private let hotKey = CarbonHotKeyRegistrar()
+    private var settingsWindow: SettingsWindowController?
     private let calendarProvider: EventKitCalendarProvider
     private var dataStack: IslandDataStack?
 
@@ -47,12 +54,17 @@ final class AppCoordinator {
         self.metrics = metrics
         self.detector = ScreenNotchDetector(strategy: .preferNotched, metrics: metrics)
         self.windowController = NotchWindowController(detector: detector, metrics: metrics)
-        self.preferences = UserDefaultsPreferencesStore()
-        self.notifications = UserNotificationScheduler()
+        let preferences = UserDefaultsPreferencesStore()
+        let systemNotifications = UserNotificationScheduler()
+        self.preferences = preferences
+        self.systemNotifications = systemNotifications
+        self.notifications = GatedNotificationScheduler(base: systemNotifications) { id in
+            preferences.islandSettings.allowsNotification(id: id)
+        }
         self.calendarProvider = EventKitCalendarProvider()
         self.viewModel = IslandViewModel(
             metrics: metrics,
-            theme: .dark,
+            theme: preferences.islandSettings.theme,
             selectedModuleID: preferences.selectedModuleID
         )
     }
@@ -70,13 +82,16 @@ final class AppCoordinator {
 
         statusItem = StatusItemController(
             onToggle: { [weak self] in self?.windowController.toggle() },
-            onRedetect: { [weak self] in self?.windowController.refreshGeometry() }
+            onRedetect: { [weak self] in self?.windowController.refreshGeometry() },
+            onSettings: { [weak self] in self?.openSettings() }
         )
+
+        apply(preferences.islandSettings)
 
         // Learn the current notification setting without prompting; the prompt
         // comes the first time an alert is genuinely needed.
-        Task { [notifications] in
-            await notifications.refreshAuthorization()
+        Task { [systemNotifications] in
+            await systemNotifications.refreshAuthorization()
         }
 
         if windowController.geometry == nil {
@@ -85,8 +100,57 @@ final class AppCoordinator {
     }
 
     func stop() {
+        hotKey.unregister()
         windowController.stop()
         statusItem = nil
+    }
+
+    // MARK: Settings
+
+    /// Applies a settings value to every layer. Returns whether the global
+    /// shortcut registered, so the settings window can say when it did not.
+    @discardableResult
+    private func apply(_ settings: IslandSettings) -> Bool {
+        viewModel.theme = settings.theme
+        viewModel.moduleOrder = settings.moduleOrder
+        viewModel.hiddenModuleIDs = settings.hiddenModules
+
+        calendarModule?.setReminderLeadMinutes(settings.reminderLeadMinutes)
+        if !settings.pomodoroAlerts {
+            systemNotifications.cancel(id: IslandNotificationID.pomodoroPhaseComplete)
+        }
+        if !settings.calendarReminders {
+            systemNotifications.cancel(id: IslandNotificationID.calendarNextEvent)
+        }
+
+        return hotKey.register(settings.hotKey) { [weak self] in
+            self?.windowController.toggle()
+        }
+    }
+
+    private func openSettings() {
+        windowController.setState(.compact)
+
+        if settingsWindow == nil {
+            let descriptors = viewModel.modules.modules.map {
+                ModuleDescriptor(id: $0.id, title: $0.title, systemImage: $0.systemImage)
+            }
+            let settingsViewModel = SettingsViewModel(
+                modules: descriptors,
+                preferences: preferences,
+                launchController: launchAtLogin
+            ) { [weak self] settings in
+                self?.apply(settings) ?? true
+            }
+            settingsWindow = SettingsWindowController {
+                AnyView(
+                    SettingsView(viewModel: settingsViewModel) {
+                        SMAppServiceLaunchAtLogin.openLoginItemsSettings()
+                    }
+                )
+            }
+        }
+        settingsWindow?.show()
     }
 
     // MARK: Features
@@ -181,6 +245,9 @@ final class AppCoordinator {
         }
         viewModel.onSelectModule = { [weak self] id in
             self?.preferences.selectedModuleID = id
+        }
+        viewModel.onOpenSettings = { [weak self] in
+            self?.openSettings()
         }
     }
 

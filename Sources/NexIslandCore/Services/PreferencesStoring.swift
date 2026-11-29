@@ -19,4 +19,7 @@ public protocol PreferencesStoring: AnyObject {
 
     /// Last used task filter.
     var todoFilter: TodoFilter { get set }
+
+    /// Appearance, module layout, shortcut and alert preferences.
+    var islandSettings: IslandSettings { get set }
 }

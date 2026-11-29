@@ -51,7 +51,7 @@ public struct IslandChip: View {
             .padding(.vertical, 4)
             .background {
                 Capsule(style: .continuous)
-                    .fill(Color.white.opacity(isSelected ? 0.14 : (isHovering ? 0.07 : 0)))
+                    .fill(theme.fill(isSelected ? 0.14 : (isHovering ? 0.07 : 0)))
             }
         }
         .buttonStyle(.plain)

@@ -64,7 +64,7 @@ struct TodoTaskEditor: View {
             .padding(.vertical, 5)
             .background {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.white.opacity(0.06))
+                    .fill(theme.fill(0.06))
             }
             .onSubmit(commit)
     }
@@ -138,7 +138,7 @@ struct TodoTaskEditor: View {
         .padding(.vertical, 4)
         .background {
             RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(Color.white.opacity(0.06))
+                .fill(theme.fill(0.06))
         }
         .onSubmit(commit)
     }

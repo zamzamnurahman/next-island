@@ -14,6 +14,7 @@ public final class UserDefaultsPreferencesStore: PreferencesStoring {
         static let activePomodoroSession = "pomodoro.activeSession"
         static let selectedModuleID = "dashboard.selectedModuleID"
         static let todoFilter = "todo.filter"
+        static let islandSettings = "island.settings"
     }
 
     private let defaults: UserDefaults
@@ -62,6 +63,11 @@ public final class UserDefaultsPreferencesStore: PreferencesStoring {
             return filter
         }
         set { defaults.set(newValue.rawValue, forKey: Key.todoFilter) }
+    }
+
+    public var islandSettings: IslandSettings {
+        get { decode(IslandSettings.self, forKey: Key.islandSettings) ?? .default }
+        set { encode(newValue, forKey: Key.islandSettings) }
     }
 
     // MARK: Coding

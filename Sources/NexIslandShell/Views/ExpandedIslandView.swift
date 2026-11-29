@@ -14,7 +14,7 @@ struct ExpandedIslandView: View {
         VStack(alignment: .leading, spacing: 0) {
             header
 
-            if viewModel.modules.modules.count > 1 {
+            if viewModel.visibleModules.count > 1 {
                 ModuleTabBar(viewModel: viewModel)
                     .padding(.bottom, 10)
             }
@@ -28,6 +28,27 @@ struct ExpandedIslandView: View {
         .padding(.horizontal, 18)
         .padding(.top, viewModel.hasHardwareNotch ? 10 : 14)
         .padding(.bottom, 12)
+        .background { keyboardShortcuts }
+    }
+
+    // MARK: Keyboard
+
+    /// ⌘1–⌘9 jump to a tab, ⌘, opens settings. Invisible buttons are how
+    /// SwiftUI attaches shortcuts to a view that has no menu bar of its own.
+    private var keyboardShortcuts: some View {
+        ZStack {
+            ForEach(Array(viewModel.visibleModules.prefix(9).enumerated()), id: \.offset) { index, module in
+                Button("") {
+                    withAnimation(IslandAnimation.content) { viewModel.selectModule(id: module.id) }
+                }
+                .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+            }
+            Button("") { viewModel.onOpenSettings?() }
+                .keyboardShortcut(",", modifiers: .command)
+        }
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     // MARK: Header
@@ -51,6 +72,14 @@ struct ExpandedIslandView: View {
             Spacer(minLength: 8)
 
             HStack(spacing: 6) {
+                IslandIconButton(
+                    systemImage: "gearshape",
+                    help: "Settings (⌘,)",
+                    theme: viewModel.theme
+                ) {
+                    viewModel.onOpenSettings?()
+                }
+
                 IslandIconButton(
                     systemImage: "arrow.clockwise",
                     help: "Re-detect display",
@@ -143,7 +172,7 @@ private struct ModuleTabBar: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            ForEach(viewModel.modules.modules, id: \.id) { module in
+            ForEach(viewModel.visibleModules, id: \.id) { module in
                 ModuleTab(
                     title: module.title,
                     systemImage: module.systemImage,
@@ -183,7 +212,7 @@ private struct ModuleTab: View {
             .padding(.vertical, 5)
             .background {
                 Capsule(style: .continuous)
-                    .fill(Color.white.opacity(isSelected ? 0.14 : (isHovering ? 0.07 : 0)))
+                    .fill(theme.fill(isSelected ? 0.14 : (isHovering ? 0.07 : 0)))
             }
         }
         .buttonStyle(.plain)

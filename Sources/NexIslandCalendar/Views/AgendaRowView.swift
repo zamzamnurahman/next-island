@@ -52,7 +52,7 @@ struct AgendaRowView: View {
         .padding(.horizontal, 7)
         .background {
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(Color.white.opacity(isInProgress ? 0.07 : 0.03))
+                .fill(theme.fill(isInProgress ? 0.07 : 0.03))
         }
     }
 }

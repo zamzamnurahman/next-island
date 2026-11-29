@@ -44,7 +44,7 @@ public struct IslandCard<Content: View>: View {
             .padding(10)
             .background {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.white.opacity(0.05))
+                    .fill(theme.fill(0.05))
             }
     }
 }

@@ -58,7 +58,7 @@ public final class CalendarViewModel {
     private let calendar: Calendar
     private let clock: () -> Date
 
-    private static let reminderIdentifier = "nexisland.calendar.nextEvent"
+    private static let reminderIdentifier = IslandNotificationID.calendarNextEvent
 
     public init(
         provider: any CalendarEventProviding,

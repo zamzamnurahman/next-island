@@ -36,7 +36,7 @@ public final class PomodoroViewModel {
 
     private var wakeTask: Task<Void, Never>?
 
-    private static let notificationIdentifier = "nexisland.pomodoro.phaseComplete"
+    private static let notificationIdentifier = IslandNotificationID.pomodoroPhaseComplete
 
     public init(
         sessionStore: any PomodoroSessionStoring,

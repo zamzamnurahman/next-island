@@ -12,10 +12,16 @@ final class StatusItemController: NSObject {
     private let item: NSStatusItem
     private let onToggle: () -> Void
     private let onRedetect: () -> Void
+    private let onSettings: () -> Void
 
-    init(onToggle: @escaping () -> Void, onRedetect: @escaping () -> Void) {
+    init(
+        onToggle: @escaping () -> Void,
+        onRedetect: @escaping () -> Void,
+        onSettings: @escaping () -> Void
+    ) {
         self.onToggle = onToggle
         self.onRedetect = onRedetect
+        self.onSettings = onSettings
         self.item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         super.init()
         configure()
@@ -32,6 +38,8 @@ final class StatusItemController: NSObject {
         menu.addItem(menuItem(title: "Open NexIsland", action: #selector(toggleIsland)))
         menu.addItem(menuItem(title: "Re-detect Display", action: #selector(redetectDisplay)))
         menu.addItem(.separator())
+        menu.addItem(menuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ","))
+        menu.addItem(.separator())
         menu.addItem(menuItem(title: "Quit NexIsland", action: #selector(quit), keyEquivalent: "q"))
         item.menu = menu
     }
@@ -44,5 +52,6 @@ final class StatusItemController: NSObject {
 
     @objc private func toggleIsland() { onToggle() }
     @objc private func redetectDisplay() { onRedetect() }
+    @objc private func openSettings() { onSettings() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

@@ -58,5 +58,21 @@ public struct IslandRootView: View {
         )
         .animation(IslandAnimation.transition(to: viewModel.state), value: viewModel.state)
         .islandTheme(viewModel.theme)
+        .modifier(SurfaceColorScheme(surface: viewModel.theme.surface))
+    }
+}
+
+/// On the dark surface, system controls — menus, date pickers, toggles — must
+/// render dark too, whatever the system appearance is, or they show up as
+/// bright patches on a black island.
+private struct SurfaceColorScheme: ViewModifier {
+    let surface: IslandTheme.Surface
+
+    func body(content: Content) -> some View {
+        if surface == .dark {
+            content.environment(\.colorScheme, .dark)
+        } else {
+            content
+        }
     }
 }

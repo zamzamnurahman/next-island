@@ -101,7 +101,7 @@ private struct DayCell: View {
             .frame(height: 24)
             .background {
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(Color.white.opacity(isSelected ? 0.14 : 0))
+                    .fill(theme.fill(isSelected ? 0.14 : 0))
                     .overlay {
                         RoundedRectangle(cornerRadius: 5, style: .continuous)
                             .stroke(isToday ? theme.accent.opacity(0.5) : .clear, lineWidth: 1)

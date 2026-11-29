@@ -76,7 +76,7 @@ struct MusicWidgetView: View {
         VStack(spacing: 4) {
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.12))
+                    Capsule().fill(theme.fill(0.12))
                     Capsule()
                         .fill(MusicSourceStyle.tint(for: track.source))
                         .frame(width: geometry.size.width * track.progress(at: now))

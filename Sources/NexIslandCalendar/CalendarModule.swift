@@ -47,4 +47,11 @@ public final class CalendarModule: IslandModule {
     public func refresh() {
         viewModel.refresh()
     }
+
+    /// How long before the next event its reminder fires.
+    public func setReminderLeadMinutes(_ minutes: Int) {
+        guard viewModel.reminderLeadMinutes != minutes else { return }
+        viewModel.reminderLeadMinutes = max(1, minutes)
+        viewModel.refresh()
+    }
 }
