@@ -3,8 +3,8 @@
 > Your productivity, right at the notch.
 
 A native macOS productivity companion that lives in the MacBook notch area.
-This repository contains Phases 1–5 of the plan: a working floating notch
-interface with nine modules — Today, Tasks, Calendar, Focus, Music, Notes,
+NexIsland 1.0 — all six phases of the plan: a floating notch interface with
+nine modules — Today, Tasks, Calendar, Focus, Music, Notes,
 Weather, System and Clipboard — local persistence, notifications and a settings
 window.
 
@@ -17,10 +17,11 @@ window.
 | 3 | Music integration (Apple Music, Spotify) | ✅ Done |
 | 4 | Settings, theming, shortcuts, launch at login | ✅ Done |
 | 5 | Weather, Notes, System Monitor, Clipboard, statistics | ✅ Done |
-| 6 | Testing, optimization, signing, notarization | Not started |
+| 6 | Testing, optimization, signing, notarization | ✅ Done |
 
-318 unit tests cover the domain rules, the stores, the adapters, the feature
-modules and the SwiftUI bodies.
+326 tests cover the domain rules, the stores, the adapters, the feature
+modules, every SwiftUI body and performance budgets. At idle it uses about
+0.4% CPU and 26 MB.
 
 ## Requirements
 
@@ -60,6 +61,36 @@ item is the entry point — **Open NexIsland**, **Re-detect Display**,
 
 The global shortcut uses Carbon's `RegisterEventHotKey`, which needs no
 Accessibility or Input Monitoring permission.
+
+### Checks
+
+```bash
+swift test                     # 326 unit, integration, rendering and performance tests
+./scripts/smoke-test.sh        # launches the real bundle; checks the window on every tab
+./scripts/measure-idle.sh 30   # fails above 1% average CPU, 80 MB, or growing leaks
+```
+
+### Releasing
+
+```bash
+# Local: universal, hardened runtime, ad-hoc signed DMG (runs on this Mac only)
+./scripts/release.sh --skip-notarize
+
+# Distribution: needs a "Developer ID Application" certificate and a
+# notarytool profile (xcrun notarytool store-credentials …)
+DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" \
+NOTARY_PROFILE=nexisland ./scripts/release.sh
+```
+
+The script runs the tests, builds an `arm64` + `x86_64` binary, signs with the
+hardened runtime and `Resources/NexIsland.entitlements`, notarizes and staples
+when given an identity, and writes `build/release/NexIsland-<version>.dmg`
+with its SHA-256. CI (`.github/workflows/ci.yml`) builds, tests and runs the
+ad-hoc pipeline on every push. `scripts/make-icon.swift` regenerates the icon.
+
+Launch switches for automation: `--expanded` opens the dashboard at launch,
+`--tab=<id>` picks a tab (`today`, `tasks`, `calendar`, `pomodoro`, `music`,
+`notes`, `weather`, `system`, `clipboard`) without changing the saved one.
 
 ### Running unbundled
 

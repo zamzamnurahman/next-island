@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+          swift --version
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test
+
+      - name: Bundle
+        run: ./scripts/make-app.sh release
+
+      - name: Release pipeline (ad-hoc, native, no notarization)
+        run: ./scripts/release.sh --native --skip-notarize
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexIsland-dmg
+          path: build/release/*.dmg
+          if-no-files-found: error

@@ -1,7 +1,7 @@
 # NexIsland — Architecture and Technical Decisions
 
-Each decision below has a cost; the cost is written down so a later phase can
-reverse it deliberately rather than by accident.
+Thirty-nine decisions across six phases. Each has a cost; the cost is written
+down so a later change can reverse it deliberately rather than by accident.
 
 ---
 
@@ -625,7 +625,92 @@ decision 29, the tab costs nothing unless the island is open *and* on that tab.
 
 ---
 
-## Open questions for later phases
+# Phase 6 — Testing and Release
+
+---
+
+## 35. Idle cost is a test, not an impression
+
+**Decision.** `scripts/measure-idle.sh` launches the bundle, waits 15 s for
+launch work to finish, samples CPU with `top` for a window, and fails above
+1% average CPU, 80 MB, or *any growth* in leaked memory while idle.
+
+**Why.** Decision 29 was found by measuring, after five phases of assuming. A
+number that can fail a release is the only kind that stays true. Current
+result on a 16" MacBook Pro: **0.37% average, 0.8% peak, 26 MB, leaks flat.**
+
+Two traps the script now avoids, both hit while writing it:
+
+- A 5 s settle let startup leak into the average (5.2% instead of 0.4%).
+- `leaks` reports ~288 nodes / 18 KB in *every* AppKit app on macOS 26 — three
+  `NSXPCConnection` retain cycles created by Apple's AppIntents framework at
+  launch, traced with `MallocStackLogging`. Failing on an absolute count would
+  fail on the OS. Failing on growth catches ours.
+
+---
+
+## 36. Budgets, not baselines, for performance tests
+
+**Decision.** `PerformanceTests` run each hot path at well past real-world size
+— 5,000 tasks, 2,000 events, a year of sessions, 10,000 clipboard copies — and
+assert an explicit time budget about 10× the measured time.
+
+**Why.** XCTest `measure` blocks need a stored per-machine baseline to fail,
+which SwiftPM does not keep. A generous budget catches the regression that
+matters — an accidental quadratic — without flaking on a slow CI runner.
+
+---
+
+## 37. The real app is smoke-tested, not UI-tested
+
+**Decision.** `scripts/smoke-test.sh` launches the actual bundle with
+`--expanded --tab=…` for every module and checks the window server's view of
+it: level above the menu bar, flush with the top, compact and dashboard sizes,
+and that the process is still alive.
+
+**Why.** XCUITest needs an Xcode project and an Accessibility-enabled runner;
+the rendering tests already evaluate every SwiftUI body. What neither covers is
+the AppKit edge — the panel, its level, its frame on real hardware — and that
+is exactly what the window list reports, with no permission needed.
+
+---
+
+## 38. Hardened runtime, not App Sandbox
+
+**Decision.** Developer ID distribution with the hardened runtime and two
+entitlements: `automation.apple-events` and `personal-information.calendars`.
+No sandbox.
+
+**Why.** The sandbox would need temporary Apple Event exceptions for Music and
+Spotify, which Apple does not grant to Developer ID apps outside the Mac App
+Store review process, and NexIsland's floating panel, global hot key and
+kernel metrics all sit uneasily inside it. The hardened runtime is what
+notarization requires, and it blocks Apple Events and calendar access unless
+entitled — so the entitlements file is the complete list of what the app is
+allowed to reach.
+
+**Cost.** Not Mac App Store distributable as is. A store build would be a
+separate target with the sandbox, the Music feature reduced to the broadcast
+channel, and the Clipboard and System modules reviewed against store rules.
+
+---
+
+## 39. One script from source to DMG
+
+**Decision.** `scripts/release.sh` tests, builds universal, assembles, stamps
+the build number from the commit count, signs, verifies, notarizes and staples
+when given an identity, and packages a DMG with an Applications link and a
+checksum. Without an identity it produces an ad-hoc build and says Gatekeeper
+will block it elsewhere.
+
+**Why.** Every manual release step is a step that eventually gets skipped. The
+same script runs in CI in ad-hoc mode, so the pipeline is exercised on every
+push even though only a machine with the certificate can produce a shippable
+build.
+
+---
+
+## Open questions after 1.0
 
 - **Mini Activity mode** (plan §3.3). With music as a second live activity
   the compact accessories still carry it: a running Pomodoro and playing music

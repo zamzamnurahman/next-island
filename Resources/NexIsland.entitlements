@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!--
+      Hardened runtime, not App Sandbox. Distributed with Developer ID.
+
+      The hardened runtime blocks these two unless asked for, and the app
+      needs both:
+    -->
+
+    <!-- Apple Events to Music and Spotify: artwork and playback controls. -->
+    <key>com.apple.security.automation.apple-events</key>
+    <true/>
+
+    <!-- EventKit: today's agenda and quick event creation. -->
+    <key>com.apple.security.personal-information.calendars</key>
+    <true/>
+</dict>
+</plist>

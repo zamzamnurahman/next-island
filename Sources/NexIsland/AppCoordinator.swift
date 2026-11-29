@@ -97,6 +97,10 @@ final class AppCoordinator {
 
         apply(preferences.islandSettings)
 
+        let options = LaunchOptions()
+        if let tab = options.tab { viewModel.selectedModuleID = tab }
+        if options.startsExpanded { windowController.setState(.expanded, animated: false) }
+
         // Learn the current notification setting without prompting; the prompt
         // comes the first time an alert is genuinely needed.
         Task { [systemNotifications] in

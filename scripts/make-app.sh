@@ -18,6 +18,10 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_PATH/NexIsland" "$APP/Contents/MacOS/NexIsland"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+if [[ -f "$ROOT/Resources/AppIcon.icns" ]]; then
+    cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+fi
+printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 # Ad-hoc signature so macOS treats it as a stable app identity during development.
 codesign --force --sign - "$APP" >/dev/null 2>&1 || echo "    (ad-hoc codesign skipped)"
