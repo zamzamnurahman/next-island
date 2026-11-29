@@ -128,6 +128,7 @@ final class AppCoordinator {
         viewModel.theme = settings.theme
         viewModel.moduleOrder = settings.moduleOrder
         viewModel.hiddenModuleIDs = settings.hiddenModules
+        windowController.opensOnHover = settings.openOnHover
 
         calendarModule?.setReminderLeadMinutes(settings.reminderLeadMinutes)
         if !settings.pomodoroAlerts {

@@ -2,6 +2,20 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.1.0 — 2026-11-30
+
+### Added
+- Open the island by resting the pointer on the notch; it closes when the
+  pointer leaves, unless you have clicked inside. Never takes keyboard focus on
+  hover. Toggle in Settings › Opening.
+
+### Changed
+- The compact bar no longer shows a clock. Live accessories sit either side of
+  the notch.
+
+### Fixed
+- Macs without a notch now show module accessories in the compact pill.
+
 ## 1.0.0 — 2026-11-30
 
 The first complete release: all six phases of the product plan.

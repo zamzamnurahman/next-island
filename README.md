@@ -141,9 +141,14 @@ skips anything a password manager marks as secret.
 - Positions a borderless, non-activating `NSPanel` above the menu bar, centred
   on the **notch** rather than on the screen — the notch is not always exactly
   centred.
-- **Compact mode:** a thin bar in the notch row with the time on the left and up
-  to two module accessories on the right, with the hardware notch reserved as
-  dead space in the middle.
+- **Compact mode:** a thin bar in the notch row carrying up to two live module
+  accessories — one either side of the notch, hugging it. No clock: the menu bar
+  already has one. With nothing live, the bar is simply a wider notch.
+- **Open by hover:** rest the pointer on the notch and the dashboard opens;
+  move away and it closes. A pointer merely crossing the notch opens nothing,
+  hovering never takes keyboard focus from the app you are in, and once you
+  click inside, the dashboard stays open until you click outside or press Esc.
+  Switchable in Settings; clicking still works either way.
 - **Expanded mode:** the dashboard, which springs down out of the notch, with a
   tab per registered module.
 - Collapses on Escape, on a click outside, and from the collapse button.

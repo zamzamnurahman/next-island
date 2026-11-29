@@ -98,6 +98,7 @@ public struct SettingsView: View {
 
     private var shortcuts: some View {
         Section {
+            Toggle("Open when the pointer rests on the notch", isOn: binding(\.openOnHover))
             Picker("Show or hide the island", selection: binding(\.hotKey)) {
                 ForEach(HotKeyPreset.allCases, id: \.self) { preset in
                     Text(preset.title).tag(preset)
@@ -109,9 +110,9 @@ public struct SettingsView: View {
                     .foregroundStyle(.orange)
             }
         } header: {
-            Text("Keyboard")
+            Text("Opening")
         } footer: {
-            Text("Works from any app, with no Accessibility permission. In the open dashboard: ⌘1–⌘9 switch tabs, ⌘, opens settings, Esc collapses.")
+            Text("A hover-opened island closes when the pointer leaves, unless you click inside it. The shortcut works from any app, with no Accessibility permission. In the open dashboard: ⌘1–⌘9 switch tabs, ⌘, opens settings, Esc collapses.")
         }
     }
 

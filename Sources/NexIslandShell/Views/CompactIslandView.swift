@@ -4,8 +4,12 @@ import SwiftUI
 /// The resting state: a thin bar in the notch row.
 ///
 /// On notched hardware the middle of this bar is behind the physical cut-out and
-/// can never be seen, so content is laid out in the shoulders either side and
-/// the notch width is reserved as empty space.
+/// can never be seen, so content sits in the shoulders either side, hugging the
+/// notch so it reads as part of the island rather than as menu bar items.
+///
+/// No clock: the menu bar already shows the time a few centimetres away, and
+/// the shoulders are better spent on what is live — a running timer, music, the
+/// next meeting. With nothing live, the bar is simply a wider notch.
 struct CompactIslandView: View {
 
     let viewModel: IslandViewModel
@@ -18,30 +22,39 @@ struct CompactIslandView: View {
                 pillLayout
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         .onTapGesture { viewModel.toggle() }
         .onHover { hovering in
             withAnimation(IslandAnimation.hover) { viewModel.isHovering = hovering }
         }
-        .help("Click to open NexIsland")
+        .help("NexIsland")
     }
 
     // MARK: Layouts
 
+    /// First accessory on the left of the notch, the next on the right.
     private var notchedLayout: some View {
-        HStack(spacing: 0) {
+        let accessories = viewModel.compactAccessories()
+
+        return HStack(spacing: 0) {
             HStack(spacing: 8) {
-                clock
                 Spacer(minLength: 0)
+                if let first = accessories.first { first.view }
             }
             .frame(maxWidth: .infinity)
+            .padding(.trailing, 10)
 
             // The hardware notch. Nothing drawn here is visible.
             Color.clear
                 .frame(width: viewModel.reservedNotchWidth)
 
-            trailingAccessories
-                .frame(maxWidth: .infinity)
+            HStack(spacing: 8) {
+                ForEach(accessories.dropFirst(), id: \.id) { $0.view }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.leading, 10)
         }
         .padding(.horizontal, 12)
     }
@@ -52,42 +65,10 @@ struct CompactIslandView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(viewModel.theme.accent)
 
-            clock
-
             Spacer(minLength: 0)
 
-            expandChevron
+            ForEach(viewModel.compactAccessories(), id: \.id) { $0.view }
         }
         .padding(.horizontal, 12)
-    }
-
-    // MARK: Pieces
-
-    private var clock: some View {
-        // A timeline schedule rather than a repeating timer: SwiftUI only wakes
-        // the view when the minute actually turns.
-        TimelineView(.everyMinute) { context in
-            Text(context.date, format: .dateTime.hour().minute())
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(viewModel.theme.textPrimary)
-        }
-    }
-
-    private var trailingAccessories: some View {
-        HStack(spacing: 8) {
-            Spacer(minLength: 0)
-            ForEach(viewModel.compactAccessories(), id: \.id) { accessory in
-                accessory.view
-            }
-            expandChevron
-        }
-    }
-
-    private var expandChevron: some View {
-        Image(systemName: "chevron.down")
-            .font(.system(size: 9, weight: .bold))
-            .foregroundStyle(viewModel.theme.textSecondary)
-            .opacity(viewModel.isHovering ? 1 : 0.35)
     }
 }

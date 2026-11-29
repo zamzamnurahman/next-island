@@ -90,6 +90,9 @@ public struct IslandSettings: Equatable, Codable, Sendable {
 
     public var hotKey: HotKeyPreset
 
+    /// Open the island by resting the pointer on it.
+    public var openOnHover: Bool
+
     public var pomodoroAlerts: Bool
     public var calendarReminders: Bool
     public var reminderLeadMinutes: Int
@@ -102,6 +105,7 @@ public struct IslandSettings: Equatable, Codable, Sendable {
         moduleOrder: [String] = [],
         hiddenModules: Set<String> = [],
         hotKey: HotKeyPreset = .optionCommandI,
+        openOnHover: Bool = true,
         pomodoroAlerts: Bool = true,
         calendarReminders: Bool = true,
         reminderLeadMinutes: Int = 5
@@ -111,6 +115,7 @@ public struct IslandSettings: Equatable, Codable, Sendable {
         self.moduleOrder = moduleOrder
         self.hiddenModules = hiddenModules
         self.hotKey = hotKey
+        self.openOnHover = openOnHover
         self.pomodoroAlerts = pomodoroAlerts
         self.calendarReminders = calendarReminders
         self.reminderLeadMinutes = max(1, reminderLeadMinutes)
@@ -119,7 +124,7 @@ public struct IslandSettings: Equatable, Codable, Sendable {
     public static let `default` = IslandSettings()
 
     private enum CodingKeys: String, CodingKey {
-        case surface, accent, moduleOrder, hiddenModules, hotKey
+        case surface, accent, moduleOrder, hiddenModules, hotKey, openOnHover
         case pomodoroAlerts, calendarReminders, reminderLeadMinutes
     }
 
@@ -137,6 +142,7 @@ public struct IslandSettings: Equatable, Codable, Sendable {
             moduleOrder: value([String].self, .moduleOrder, fallback.moduleOrder),
             hiddenModules: value(Set<String>.self, .hiddenModules, fallback.hiddenModules),
             hotKey: value(HotKeyPreset.self, .hotKey, fallback.hotKey),
+            openOnHover: value(Bool.self, .openOnHover, fallback.openOnHover),
             pomodoroAlerts: value(Bool.self, .pomodoroAlerts, fallback.pomodoroAlerts),
             calendarReminders: value(Bool.self, .calendarReminders, fallback.calendarReminders),
             reminderLeadMinutes: value(Int.self, .reminderLeadMinutes, fallback.reminderLeadMinutes)

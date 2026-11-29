@@ -1,6 +1,6 @@
 # NexIsland — Architecture and Technical Decisions
 
-Thirty-nine decisions across six phases. Each has a cost; the cost is written
+Forty-one decisions across six phases and what followed. Each has a cost; the cost is written
 down so a later change can reverse it deliberately rather than by accident.
 
 ---
@@ -710,6 +710,49 @@ build.
 
 ---
 
+# After 1.0
+
+---
+
+## 40. Hover opens, leaving closes, using keeps it
+
+**Decision.** An `NSTrackingArea` with `.activeAlways` on the panel feeds a pure
+`HoverPolicy`: a 150 ms dwell before opening, a 400 ms grace before closing,
+no close-on-leave once the user has clicked or typed inside, and no reopening
+until a pointer that was on the island when it closed has left. A hover-opened
+island is ordered front but **not** made key and never activates the app.
+
+**Why.** Each rule answers a specific failure. Without the dwell, every trip to
+the menu bar's centre opens the island. Without the grace, overshooting the
+dashboard's edge slams it shut. Without engagement, a user typing a task while
+the pointer drifts loses their dashboard. Without re-arming, pressing Esc with
+the pointer still on the notch reopens it immediately. And a hover that stole
+keyboard focus would break typing in whatever app the user was really in —
+verified on the user's Mac: the frontmost app is unchanged while the island is
+hover-open.
+
+`.activeAlways` matters: NexIsland is an accessory app and is essentially never
+active, and the default tracking options only report while it is.
+
+**Cost.** Escape does nothing on an island opened by hover and not yet clicked,
+because it does not hold the keyboard — moving the pointer away closes it
+instead. That is the trade for never stealing focus.
+
+**Verified** on hardware with the cursor warped through each case: crossing
+(stays closed), resting (opens to 700×360), moving inside (stays open), leaving
+(closes). Synthetic `CGEvent` mouse moves were not usable for this — they need
+Accessibility permission and are silently dropped without it.
+
+---
+
+## 41. The compact bar has no clock
+
+**Decision.** Removed at the user's request. Accessories now sit one either
+side of the notch, toward it; the no-notch pill now shows accessories too,
+which it never did before.
+
+---
+
 ## Open questions after 1.0
 
 - **Mini Activity mode** (plan §3.3). With music as a second live activity
@@ -719,8 +762,6 @@ build.
   in the plan needs one yet.
 - **Seeking and volume.** Neither is in the plan's feature list. Both are one
   AppleScript command each when wanted.
-- **Hover-to-peek** is not implemented. The compact bar only brightens its
-  chevron on hover; opening still needs a click.
 - **Per-display islands.** One island on one display today. Multiple displays
   are *handled* (geometry re-resolves, the island follows the chosen display),
   but if simultaneous islands are wanted, `NotchWindowController` becomes one
