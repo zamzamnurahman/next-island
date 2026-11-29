@@ -3,22 +3,23 @@
 > Your productivity, right at the notch.
 
 A native macOS productivity companion that lives in the MacBook notch area.
-This repository currently contains **Phase 1 — Project Foundation**: a working
-floating notch interface, ready to receive productivity modules.
+This repository contains **Phase 1 — Project Foundation** and **Phase 2 —
+Productivity Core**: a working floating notch interface with Tasks, Calendar and
+Focus modules, local persistence and notifications.
 
 ## Status
 
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Project foundation, notch detection, floating panel, compact/expanded modes | ✅ Done |
-| 2 | Todo, Calendar, Pomodoro, persistence, notifications | Not started |
+| 2 | Todo, Calendar, Pomodoro, persistence, notifications, navigation | ✅ Done |
 | 3 | Music integration (Apple Music, Spotify) | Not started |
 | 4 | Settings, theming, shortcuts, launch at login | Not started |
 | 5 | Weather, Notes, System Monitor, Clipboard, statistics | Not started |
 | 6 | Testing, optimization, signing, notarization | Not started |
 
-Music, Todo, Calendar and Pomodoro are deliberately **not** implemented — they
-plug in through `IslandModule` (see "Adding a module" below).
+173 unit tests cover the domain rules, the stores, the feature modules and the
+SwiftUI bodies.
 
 ## Requirements
 
@@ -28,12 +29,12 @@ plug in through `IslandModule` (see "Adding a module" below).
 ## Build and run
 
 ```bash
-# Development: run straight from the terminal
-swift run
-
-# Or build a real .app bundle (LSUIElement, ad-hoc signed)
+# Build a real .app bundle (LSUIElement, ad-hoc signed) — recommended
 ./scripts/make-app.sh release
 open build/NexIsland.app
+
+# Quick development loop (see "Running unbundled" below)
+swift run
 
 # Tests
 swift test
@@ -46,98 +47,191 @@ NexIsland runs as an accessory app: no Dock icon and no app menu. The menu bar
 item is the entry point — **Open NexIsland**, **Re-detect Display**, and
 **Quit NexIsland**.
 
-## What Phase 1 does
+### Running unbundled
 
-- Detects every attached display and measures the physical notch from
-  `NSScreen.safeAreaInsets` and the auxiliary menu bar areas either side of the
-  cut-out.
-- Picks the display to live on (prefers a notched one, then the built-in panel).
+`swift run` produces a binary with no `Info.plist` and no bundle identifier.
+Two system frameworks refuse to work in that state, and would *terminate the
+process* rather than return an error, so both are guarded:
+
+| Feature | `swift run` | `make-app.sh` bundle |
+|---|---|---|
+| Tasks, local persistence | works | works |
+| Pomodoro timer | works | works |
+| Calendar (EventKit) | reports "needs the bundled app" | works |
+| Notifications | silently unavailable | works |
+
+Use `swift run` for UI iteration; use the bundle to exercise Calendar and
+notifications.
+
+### Permissions
+
+Both prompts are asked for at the moment they are first needed, never at launch:
+
+- **Calendar** — the Calendar tab asks when you first open it. Full access is
+  needed to read your agenda; add-only access still allows creating events, and
+  the tab says so.
+- **Notifications** — asked the first time an alert is actually armed (a
+  Pomodoro started, or an event reminder).
+
+All data stays on the Mac. There is no account, no backend and no network use.
+
+## What it does
+
+### The island (Phase 1)
+
+- Measures the physical notch from `NSScreen.safeAreaInsets` and the auxiliary
+  menu bar areas flanking the cut-out; picks the display to live on.
 - Positions a borderless, non-activating `NSPanel` above the menu bar, centred
   on the **notch** rather than on the screen — the notch is not always exactly
   centred.
-- **Compact mode:** a thin bar in the notch row showing the time, with the
-  hardware notch reserved as dead space and content laid out in the shoulders
-  either side.
-- **Expanded mode:** the dashboard shell, which springs down out of the notch.
-  It shows the live clock, the resolved display geometry, and the region
-  modules will occupy.
-- Collapses on Escape, on a click anywhere outside the island, and from the
-  collapse button.
+- **Compact mode:** a thin bar in the notch row with the time on the left and up
+  to two module accessories on the right, with the hardware notch reserved as
+  dead space in the middle.
+- **Expanded mode:** the dashboard, which springs down out of the notch, with a
+  tab per registered module.
+- Collapses on Escape, on a click outside, and from the collapse button.
 - Re-resolves geometry when displays are connected, disconnected or rearranged.
 - **Fallback for Macs without a notch:** a rounded pill centred just below the
   menu bar, so the real menu bar stays clickable. Same features, same code path.
 
+### Tasks (Phase 2)
+
+Create, edit and delete tasks with a title, notes, priority, due date and
+category. Today / Upcoming / All / Done filters with live counts, an inline
+editor per task, and quick add with a priority and due-date picker. **Today
+includes overdue work** — a task that slipped is still today's problem. The
+compact bar shows a progress ring and the number of tasks left.
+
+### Calendar (Phase 2)
+
+Today's agenda, the next few days, a countdown to the next event, a month grid
+with event markers, and quick event creation into your default calendar. One
+reminder is armed for the next event. Every access state — not asked, denied,
+add-only, unavailable — has its own explanation rather than an empty list.
+
+### Focus (Phase 2)
+
+A Pomodoro timer with focus, short break and long break phases, configurable
+durations and cycle length, and optional auto-advance. Start, pause, resume,
+reset and skip. Today's statistics: completed sessions, time focused, time on
+breaks. The countdown shows in the compact bar while it runs.
+
+**The timer is reliable by construction.** It stores the phase's *end date*, not
+a remaining count, so the countdown stays correct while the island is collapsed,
+across a relaunch, and across the Mac sleeping. A phase that ends while the app
+is closed is recorded at its real end time on next launch. There is no repeating
+timer anywhere: one `Task` sleeps until the phase is due, and a notification is
+armed for the same moment.
+
 ## Project layout
 
-SwiftPM requires `Sources/<TargetName>/`, so the plan's proposed folder names
-map onto targets. The boundaries are the same — and now enforced by the
-compiler, since a target cannot see what it does not depend on.
+SwiftPM requires `Sources/<TargetName>/`, so the plan's proposed folder names map
+onto targets. The boundaries are the same — and now enforced by the compiler,
+since a target cannot see what it does not depend on.
 
 ```
 Sources/
-├── NexIslandCore/        → plan's Core/ (DesignSystem, Models, Utilities)
-│   ├── Models/           IslandState, ScreenSnapshot, NotchGeometry,
-│   │                     NotchGeometryResolver, PanelLayout, ScreenSelection
-│   ├── DesignSystem/     IslandMetrics, IslandTheme, IslandAnimation
-│   └── Utilities/        IslandLog
-├── NexIslandNotch/       → plan's Core/NotchManager + Integrations
-├── NexIslandShell/       → plan's Features/<shell> (SwiftUI only)
-├── NexIslandWindow/      → plan's Core/WindowManager
-└── NexIsland/            → plan's App/ (entry point + composition root)
+├── NexIslandCore/          Domain + ports. No AppKit windows, no SwiftData,
+│   ├── Models/             no EventKit, no features.
+│   │   ├── (island)        IslandState, ScreenSnapshot, NotchGeometry,
+│   │   │                   NotchGeometryResolver, PanelLayout, ScreenSelection
+│   │   ├── Todo/           TodoTask, TodoQuery, TodoFilter, TodoProgress
+│   │   ├── Pomodoro/       PomodoroEngine, PomodoroSession, configuration, stats
+│   │   └── Calendar/       CalendarEvent, CalendarAgenda, CalendarAccess
+│   ├── Services/           The ports: TodoTaskStoring, PomodoroSessionStoring,
+│   │                       PreferencesStoring, IslandNotificationScheduling,
+│   │                       CalendarEventProviding
+│   ├── DesignSystem/       IslandMetrics, IslandTheme, IslandAnimation
+│   └── Utilities/          IslandLog
+│
+├── NexIslandPersistence/   SwiftData + UserDefaults adapters
+├── NexIslandNotifications/ UserNotifications adapter
+├── NexIslandNotch/         NSScreen → ScreenSnapshot
+├── NexIslandShell/         Island chrome, IslandModule seam, shared components
+├── NexIslandWindow/        The floating NSPanel
+├── NexIslandTodo/          Tasks feature
+├── NexIslandCalendar/      Calendar feature (EventKit adapter lives here)
+├── NexIslandPomodoro/      Focus feature
+└── NexIsland/              Entry point + composition root
 
-Tests/                    → plan's Tests/
-Resources/Info.plist      → bundle metadata used by scripts/make-app.sh
-docs/ARCHITECTURE.md      → module boundaries and technical decisions
+Tests/
+├── NexIslandCoreTests/        Pure domain rules
+├── NexIslandNotchTests/       NSScreen mapping
+├── NexIslandPersistenceTests/ Store round-trips, in-memory SwiftData
+└── NexIslandFeatureTests/     Feature modules against in-memory adapters,
+                               plus SwiftUI body rendering
+
+Resources/Info.plist        Bundle metadata and usage descriptions
+docs/ARCHITECTURE.md        Module boundaries and technical decisions
 ```
 
 Dependency direction, which nothing may violate:
 
 ```
-NexIsland (app)
- ├── NexIslandWindow ──► NexIslandNotch ──► NexIslandCore
- └── NexIslandShell  ───────────────────►  NexIslandCore
+                    NexIsland (app — the only place that knows every layer)
+                          │
+      ┌───────────────────┼────────────────────┬──────────────────┐
+      │                   │                    │                  │
+ NexIslandTodo   NexIslandCalendar   NexIslandPomodoro    NexIslandWindow
+      │                   │                    │                  │
+      └──────── NexIslandShell ────────────────┘          NexIslandNotch
+                          │                                        │
+                          └──────── NexIslandCore ◄────────────────┘
+                                         ▲
+                     NexIslandPersistence │ NexIslandNotifications
 ```
 
-`NexIslandWindow` and `NexIslandShell` do not know about each other. The window
-hosts any SwiftUI view; `AppCoordinator` is the only type that knows both.
+- Features depend on **Core** (domain + ports) and **Shell** (the module seam)
+  and on nothing else — not on each other, and not on any infrastructure target.
+  The app injects the adapters.
+- `NexIslandWindow` and `NexIslandShell` do not know about each other. The
+  window hosts any SwiftUI view.
+- Nothing depends on a feature except the app.
 
-## Adding a module (Phase 2 onward)
+## Adding a module
 
-1. Add a target, e.g. `Sources/NexIslandTodo/`, depending on `NexIslandCore`
-   (and `NexIslandShell` for the `IslandModule` protocol).
-2. Conform a view model to `IslandModule`:
+1. Add a target, e.g. `Sources/NexIslandWeather/`, depending on
+   `NexIslandCore` and `NexIslandShell`.
+2. If it needs something from outside — a service, a store — declare the
+   **port** as a protocol in `NexIslandCore/Services/` and implement it in an
+   infrastructure target. The feature never imports the adapter.
+3. Conform a class to `IslandModule`:
 
 ```swift
 @MainActor
-final class TodoModule: IslandModule {
-    let id = "todo"
-    let title = "Todo"
-    let systemImage = "checklist"
+public final class WeatherModule: IslandModule {
+    public let id = "weather"
+    public let title = "Weather"
+    public let systemImage = "cloud.sun"
+    public let compactAccessoryPriority = 1
 
-    func compactAccessory() -> AnyView? { AnyView(TodoBadge(...)) }
-    func expandedContent() -> AnyView { AnyView(TodoWidget(...)) }
+    public func compactAccessory() -> AnyView? { AnyView(WeatherBadge(...)) }
+    public func expandedContent() -> AnyView { AnyView(WeatherWidget(...)) }
 }
 ```
 
-3. Register it in `AppCoordinator`:
+4. Register it in `AppCoordinator.registerModules()`.
 
-```swift
-viewModel.modules.register(TodoModule(...))
-```
-
-The compact bar and the expanded grid pick it up with no further changes.
+The dashboard grows a tab and the compact bar picks up the accessory, with no
+change to the shell, the window layer or any other module. Read the island's
+colours with `@Environment(\.islandTheme)` and reach for `IslandChip`,
+`IslandTag`, `IslandCard`, `IslandSectionHeader`, `IslandEmptyState` and
+`IslandErrorBanner` from the shell rather than restyling from scratch.
 
 ## Known constraints
 
 - The compact bar overlaps the menu bar row for `compactShoulderWidth` points
-  either side of the notch (92pt by default, so x 699–1104 on an 1800pt-wide
-  display). That strip of the menu bar is usually empty, but the value is
-  configurable in `IslandMetrics`.
-- The panel sits below system pop-up menu level, so an open menu correctly
-  draws over the island.
-- `swift run` starts an unbundled binary. Features needing a bundle identifier
-  and usage descriptions — notifications, EventKit — require
-  `scripts/make-app.sh`, and Phase 2 should add the relevant keys to
-  `Resources/Info.plist`.
+  either side of the notch (116pt by default, so x 675–1128 on an 1800pt-wide
+  display). That strip is usually empty, but the value is configurable in
+  `IslandMetrics`.
+- The panel sits below system pop-up menu level, so an open menu correctly draws
+  over the island.
+- The compact bar shows at most two module accessories; `compactAccessoryPriority`
+  decides which. A running Pomodoro outranks everything.
+- Only one reminder is armed for the calendar — the next event. The system
+  Calendar already owns per-event alerts.
+- One island on one display. Multiple displays are handled (geometry
+  re-resolves, the island follows the chosen display) but there is no island per
+  screen.
 
 See `docs/ARCHITECTURE.md` for why each of those choices was made.

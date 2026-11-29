@@ -1,18 +1,25 @@
 import AppKit
+import NexIslandCalendar
 import NexIslandCore
 import NexIslandNotch
+import NexIslandNotifications
+import NexIslandPersistence
+import NexIslandPomodoro
 import NexIslandShell
+import NexIslandTodo
 import NexIslandWindow
 import SwiftUI
 
 /// Composition root.
 ///
-/// The window layer and the presentation layer are deliberately unaware of each
-/// other; this is the one place that knows both. Everything here is wiring:
-/// no layout maths, no AppKit configuration, no view construction beyond the
-/// root view.
+/// The only type that knows every layer. It builds the infrastructure adapters,
+/// hands them to the feature modules as the domain protocols they expect, and
+/// wires the window to the shell. No layout maths, no AppKit configuration, no
+/// feature logic — only wiring.
 @MainActor
 final class AppCoordinator {
+
+    // MARK: Island
 
     private let metrics: IslandMetrics
     private let detector: ScreenNotchDetector
@@ -20,21 +27,41 @@ final class AppCoordinator {
     private let viewModel: IslandViewModel
     private var statusItem: StatusItemController?
 
+    // MARK: Infrastructure
+
+    private let preferences: UserDefaultsPreferencesStore
+    private let notifications: UserNotificationScheduler
+    private let calendarProvider: EventKitCalendarProvider
+    private var dataStack: IslandDataStack?
+
+    // MARK: Features
+
+    private var todoModule: TodoModule?
+    private var calendarModule: CalendarModule?
+    private var pomodoroModule: PomodoroModule?
+
     init(metrics: IslandMetrics = .default) {
         self.metrics = metrics
         self.detector = ScreenNotchDetector(strategy: .preferNotched, metrics: metrics)
         self.windowController = NotchWindowController(detector: detector, metrics: metrics)
-        self.viewModel = IslandViewModel(metrics: metrics, theme: .dark)
+        self.preferences = UserDefaultsPreferencesStore()
+        self.notifications = UserNotificationScheduler()
+        self.calendarProvider = EventKitCalendarProvider()
+        self.viewModel = IslandViewModel(
+            metrics: metrics,
+            theme: .dark,
+            selectedModuleID: preferences.selectedModuleID
+        )
     }
 
     func start() {
+        registerModules()
         wireIntent()
         wireWindowOutput()
 
         windowController.setContent(IslandRootView(viewModel: viewModel))
         windowController.start()
 
-        // Seed the view model with whatever the window resolved at launch.
         viewModel.geometry = windowController.geometry
         viewModel.state = windowController.state
 
@@ -42,6 +69,12 @@ final class AppCoordinator {
             onToggle: { [weak self] in self?.windowController.toggle() },
             onRedetect: { [weak self] in self?.windowController.refreshGeometry() }
         )
+
+        // Learn the current notification setting without prompting; the prompt
+        // comes the first time an alert is genuinely needed.
+        Task { [notifications] in
+            await notifications.refreshAuthorization()
+        }
 
         if windowController.geometry == nil {
             IslandLog.app.error("Launched without resolvable display geometry")
@@ -51,6 +84,71 @@ final class AppCoordinator {
     func stop() {
         windowController.stop()
         statusItem = nil
+    }
+
+    // MARK: Features
+
+    /// Builds the three Phase 2 modules and registers them in dashboard order.
+    ///
+    /// Each gets domain protocols, never the concrete adapters, which is what
+    /// keeps the feature targets independent of SwiftData, UserNotifications and
+    /// EventKit.
+    private func registerModules() {
+        let stack = openDataStack()
+
+        let todo = TodoModule(
+            store: SwiftDataTodoTaskStore(stack: stack),
+            preferences: preferences
+        )
+        let calendar = CalendarModule(
+            provider: calendarProvider,
+            notifications: notifications
+        )
+        let pomodoro = PomodoroModule(
+            sessionStore: SwiftDataPomodoroSessionStore(stack: stack),
+            preferences: preferences,
+            notifications: notifications
+        )
+
+        viewModel.modules.register(todo)
+        viewModel.modules.register(calendar)
+        viewModel.modules.register(pomodoro)
+
+        todoModule = todo
+        calendarModule = calendar
+        pomodoroModule = pomodoro
+    }
+
+    /// Opens the store on disk, falling back to memory if that fails.
+    ///
+    /// A corrupt or unreadable store should cost the user their history, not
+    /// the whole app: the island still runs, and the failure is logged.
+    private func openDataStack() -> IslandDataStack {
+        if let stack = dataStack { return stack }
+
+        do {
+            let stack = try IslandDataStack()
+            dataStack = stack
+            return stack
+        } catch {
+            IslandLog.app.error("Could not open the store on disk, continuing in memory: \(error.localizedDescription, privacy: .public)")
+            do {
+                let stack = try IslandDataStack(inMemory: true)
+                dataStack = stack
+                return stack
+            } catch {
+                // An in-memory container failing means SwiftData itself is
+                // unusable, which is not a state the app can paper over.
+                fatalError("Could not create an in-memory store: \(error)")
+            }
+        }
+    }
+
+    /// Gives modules a chance to re-read the world when the dashboard opens.
+    private func refreshModules() {
+        pomodoroModule?.refresh()
+        calendarModule?.refresh()
+        todoModule?.reload()
     }
 
     // MARK: Wiring
@@ -69,14 +167,21 @@ final class AppCoordinator {
         viewModel.onQuit = {
             NSApp.terminate(nil)
         }
+        viewModel.onSelectModule = { [weak self] id in
+            self?.preferences.selectedModuleID = id
+        }
     }
 
     /// Window state travelling back into the views.
     private func wireWindowOutput() {
         windowController.onStateChange = { [weak self] state in
+            guard let self else { return }
             // The island view animates on a change of this value, so a plain
             // assignment is all that is needed here.
-            self?.viewModel.state = state
+            viewModel.state = state
+            if state.isExpanded {
+                refreshModules()
+            }
         }
         windowController.onGeometryChange = { [weak self] geometry in
             self?.viewModel.geometry = geometry

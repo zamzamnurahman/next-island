@@ -16,38 +16,87 @@ let package = Package(
         .library(name: "NexIslandWindow", targets: ["NexIslandWindow"])
     ],
     targets: [
-        // Pure domain + design system. No AppKit window code, no feature code.
+        // MARK: Domain
+        //
+        // Pure domain model, design system, and the *ports* every other layer
+        // talks through (storage, notifications, calendar access). No AppKit
+        // window code, no SwiftData, no EventKit, no feature code.
         .target(name: "NexIslandCore"),
 
-        // Screen / notch discovery. Maps AppKit's NSScreen onto Core value types.
+        // MARK: Infrastructure (implements NexIslandCore's ports)
+
+        /// SwiftData + UserDefaults adapters.
+        .target(
+            name: "NexIslandPersistence",
+            dependencies: ["NexIslandCore"]
+        ),
+
+        /// UserNotifications adapter.
+        .target(
+            name: "NexIslandNotifications",
+            dependencies: ["NexIslandCore"]
+        ),
+
+        /// Screen / notch discovery. Maps AppKit's NSScreen onto Core value types.
         .target(
             name: "NexIslandNotch",
             dependencies: ["NexIslandCore"]
         ),
 
-        // SwiftUI presentation layer. Knows nothing about NSPanel.
+        // MARK: Presentation
+
+        /// SwiftUI shell: the island's own chrome and the `IslandModule` seam.
+        /// Knows nothing about NSPanel and nothing about any individual feature.
         .target(
             name: "NexIslandShell",
             dependencies: ["NexIslandCore"]
         ),
 
-        // The floating AppKit panel. Hosts *any* SwiftUI content, so it does not
-        // depend on NexIslandShell — the app layer wires the two together.
+        /// The floating AppKit panel. Hosts *any* SwiftUI content, so it does not
+        /// depend on NexIslandShell — the app layer wires the two together.
         .target(
             name: "NexIslandWindow",
             dependencies: ["NexIslandCore", "NexIslandNotch"]
         ),
 
-        // Application entry point + composition root.
+        // MARK: Features
+        //
+        // Each depends on Core (domain + ports) and Shell (the module seam) and
+        // on no other feature, and on no infrastructure target: adapters are
+        // injected by the app. That is what keeps them independently testable.
+
+        .target(
+            name: "NexIslandTodo",
+            dependencies: ["NexIslandCore", "NexIslandShell"]
+        ),
+        .target(
+            name: "NexIslandCalendar",
+            dependencies: ["NexIslandCore", "NexIslandShell"]
+        ),
+        .target(
+            name: "NexIslandPomodoro",
+            dependencies: ["NexIslandCore", "NexIslandShell"]
+        ),
+
+        // MARK: Application
+
+        /// Entry point + composition root: the only place that knows every layer.
         .executableTarget(
             name: "NexIsland",
             dependencies: [
                 "NexIslandCore",
+                "NexIslandPersistence",
+                "NexIslandNotifications",
                 "NexIslandNotch",
                 "NexIslandShell",
-                "NexIslandWindow"
+                "NexIslandWindow",
+                "NexIslandTodo",
+                "NexIslandCalendar",
+                "NexIslandPomodoro"
             ]
         ),
+
+        // MARK: Tests
 
         .testTarget(
             name: "NexIslandCoreTests",
@@ -56,6 +105,25 @@ let package = Package(
         .testTarget(
             name: "NexIslandNotchTests",
             dependencies: ["NexIslandNotch", "NexIslandCore"]
+        ),
+        .testTarget(
+            name: "NexIslandPersistenceTests",
+            dependencies: ["NexIslandPersistence", "NexIslandCore"]
+        ),
+
+        /// Drives the feature modules end to end against in-memory adapters,
+        /// and renders their SwiftUI bodies, which no amount of pure-domain
+        /// testing can do for you.
+        .testTarget(
+            name: "NexIslandFeatureTests",
+            dependencies: [
+                "NexIslandCore",
+                "NexIslandShell",
+                "NexIslandPersistence",
+                "NexIslandTodo",
+                "NexIslandCalendar",
+                "NexIslandPomodoro"
+            ]
         )
     ]
 )

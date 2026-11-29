@@ -57,5 +57,6 @@ public struct IslandRootView: View {
             y: 8
         )
         .animation(IslandAnimation.transition(to: viewModel.state), value: viewModel.state)
+        .islandTheme(viewModel.theme)
     }
 }

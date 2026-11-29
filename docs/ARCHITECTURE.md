@@ -1,7 +1,11 @@
 # NexIsland — Architecture and Technical Decisions
 
-Phase 1. Each decision below has a cost; the cost is written down so a later
-phase can reverse it deliberately rather than by accident.
+Each decision below has a cost; the cost is written down so a later phase can
+reverse it deliberately rather than by accident.
+
+---
+
+# Phase 1 — Project Foundation
 
 ---
 
@@ -190,15 +194,244 @@ Built in Swift 6 language mode with no concurrency warnings.
 
 ---
 
+# Phase 2 — Productivity Core
+
+---
+
+## 11. Ports in the domain, adapters at the edges
+
+**Decision.** Every external capability a feature needs is declared as a
+protocol in `NexIslandCore/Services/` — `TodoTaskStoring`,
+`PomodoroSessionStoring`, `PreferencesStoring`, `IslandNotificationScheduling`,
+`CalendarEventProviding` — and implemented in a separate infrastructure target.
+Feature targets depend on `NexIslandCore` and `NexIslandShell` and **nothing
+else**; `AppCoordinator` injects the adapters.
+
+**Why.** The plan asks for "protocol-based service abstraction" and features
+that are independently maintainable. Doing it this way makes that structural
+rather than aspirational:
+
+- `NexIslandTodo` cannot import SwiftData, because it does not depend on the
+  target that does. The compiler enforces the boundary.
+- Each feature is testable against an in-memory double, which is why
+  `NexIslandFeatureTests` runs the real view models with no database, no
+  EventKit and no notification centre.
+- Swapping SwiftData for SQLite later touches one target.
+
+**Cost.** One protocol and one mapping per capability. The adapters are small
+enough that this is cheap; if a port ever grows more than a handful of methods
+it is a sign the feature is reaching for too much.
+
+---
+
+## 12. Value types cross the boundary, never persistence objects
+
+**Decision.** `TodoTask` and `CompletedPomodoroSession` are `Sendable` structs in
+the domain. `TodoTaskRecord` and `PomodoroSessionRecord` are `@Model` classes
+that exist only inside `NexIslandPersistence`, which maps between them.
+
+**Why.** Same reasoning as `ScreenSnapshot` in Phase 1. A `@Model` object is a
+live, context-bound reference: handing one to a view couples the UI to the
+store's lifecycle, and makes every rule that touches a task require a database
+to test. With value types, `TodoQuery` is pure and 25 tests cover it in two
+milliseconds.
+
+It also contains schema drift. An unknown stored priority degrades to `medium`
+and an unknown stored phase is skipped, so a store written by a *newer* build
+cannot crash an older one — both behaviours are tested.
+
+**Cost.** A mapping function in each direction, and `save` does a fetch-then-
+update rather than mutating an object the UI already holds.
+
+---
+
+## 13. The Pomodoro timer stores an end date, not a countdown
+
+**Decision.** `PomodoroRunState.running(endsAt: Date)`. The remaining time is
+`endsAt - now`, recomputed on every read. Pausing converts to
+`paused(remaining:)`; resuming converts back using the *current* time.
+
+**Why.** Everything the plan asks of this timer follows from it:
+
+| Requirement | Why this satisfies it |
+|---|---|
+| "Timer must continue when the UI is collapsed" | There is nothing to keep running. |
+| "Must handle application lifecycle changes" | The state is `Codable` and stored in preferences. |
+| "Use reliable date-based countdown calculations" | Literally this. |
+| "Avoid relying exclusively on repeating UI timers" | There is no repeating timer at all. |
+
+A decrementing counter loses time whenever its ticks are throttled — a
+collapsed window, a backgrounded app, a sleeping Mac. Those are not edge cases
+for an app that lives in the menu bar all day; they are the normal condition.
+
+**Consequences.** One `Task` sleeps until the end date and nothing else is
+scheduled; it is cancelled on pause. `Task.sleep` uses a continuous clock, so it
+survives system sleep. A `UNTimeIntervalNotificationTrigger` is armed for the
+same instant as a user-facing backstop. And a phase that ended while the app was
+closed is completed on next launch **at its real end date**, so last night's
+focus does not land in today's statistics.
+
+---
+
+## 14. One calendar query per refresh
+
+**Decision.** `CalendarViewModel.refresh()` makes a single EventKit query
+spanning today, the next three weeks and the whole visible month, then derives
+the agenda, the upcoming list, the countdown and the month markers from it with
+pure functions in `CalendarAgenda`.
+
+**Why.** `EKEventStore.events(matching:)` is synchronous and not cheap. Four
+queries for four lists would make every calendar-change notification four times
+as expensive, and the lists could disagree with each other. One query means the
+module can afford to refresh on every change, which is what keeps it accurate.
+
+---
+
+## 15. EventKit and UserNotifications are guarded, not assumed
+
+**Decision.** `EventKitCalendarProvider.isAvailable` and
+`UserNotificationScheduler.isAvailable` check for a bundle identifier and, for
+calendar, the usage description keys. When false, the feature reports why
+instead of calling the framework.
+
+**Why.** Both frameworks *terminate the process* rather than return an error
+when used from a binary without the right `Info.plist` — and `swift run`
+produces exactly such a binary. Without the guard, the development loop the
+project will be built in would crash the first time the Calendar tab was opened.
+The guard turns a crash into a sentence the user can act on.
+
+**Cost.** Two availability checks, and a development mode where two features are
+explicitly unavailable. `README.md` states which.
+
+---
+
+## 16. The notification port is synchronous
+
+**Decision.** `IslandNotificationScheduling.schedule(_:)` is not `async`. The
+adapter starts whatever `Task` it needs internally.
+
+**Why.** An `async` port forced every caller into `Task { await … }`, which
+meant the feature could not say when the alert had been armed — and made its
+tests non-deterministic for no benefit, since nothing waits on a notification
+anyway. Moving the asynchrony into the adapter made the features simpler *and*
+the tests exact: `testStartingArmsOneCompletionAlertForTheRightMoment` asserts
+the fire date directly.
+
+**Cost.** Delivery is best-effort and failures are logged rather than returned.
+That is the right trade for an alert.
+
+---
+
+## 17. Permission is asked at the moment of need
+
+**Decision.** Calendar access is requested when the Calendar tab is first
+opened. Notification authorization is requested the first time an alert is
+actually armed. Neither is requested at launch.
+
+**Why.** A permission prompt that appears the instant an app opens, before it
+has shown the user anything, is the fastest way to get denied — and a denial is
+much harder to reverse than a delay. By the time NexIsland asks, the user has
+opened the thing that needs it.
+
+At launch the scheduler only *reads* the current setting, which prompts nothing.
+
+---
+
+## 18. Access state is UI, not an error
+
+**Decision.** `CalendarAccess` has a case for every outcome — `notDetermined`,
+`denied`, `restricted`, `writeOnly`, `fullAccess`, `unavailable(reason:)` — and
+`CalendarWidgetView` renders a different explanation for each.
+
+**Why.** "My calendar is empty" and "NexIsland cannot see my calendar" look
+identical in a list and are completely different problems. `writeOnly` in
+particular is a state macOS 14 introduced and most apps get wrong: NexIsland can
+still *create* events with it, so the composer stays available and the agenda
+explains what is missing.
+
+The plan asks for clear permission states and graceful handling of denied
+permissions; this is what that looks like in practice. All five states are
+rendered in the test suite.
+
+---
+
+## 19. The compact bar is a priority queue, not a third mode
+
+**Decision.** `IslandModule.compactAccessoryPriority` orders accessories, the
+bar shows at most two, and a module returns `nil` when it has nothing worth
+reporting. Pomodoro claims 10, Tasks 5, Calendar 3 — and Calendar only within
+three hours of an event.
+
+**Why.** The plan's Mini Activity mode exists so a running timer is visible
+without opening the dashboard. That requirement is met by the compact bar
+carrying accessories, which needs no new state, no new size in `PanelLayout`
+and no new animation path. The shoulders beside the notch are about 116pt each;
+two accessories is what actually fits, so the limit is a measurement rather
+than a preference.
+
+A dedicated `miniActivity` state is still the right answer for a *different*
+job — a transient, larger "now playing" style pill — and Phase 3 is where that
+decision belongs, with music as a second live activity to design against.
+
+---
+
+## 20. A broken store costs history, not the app
+
+**Decision.** `AppCoordinator.openDataStack()` tries the store on disk and, if
+that fails, falls back to an in-memory container and logs it.
+
+**Why.** The plan requires recovering gracefully from errors. A corrupt store
+file should not leave the user with an app that will not launch — it should
+leave them with an island that works and no task history. The only
+unrecoverable case is SwiftData failing to create an in-memory container, which
+means the framework itself is unusable.
+
+---
+
+## 21. SwiftUI bodies are tested by rendering them
+
+**Decision.** `DashboardRenderingTests` mounts every surface — both island
+states, all three modules, every calendar access state, every Pomodoro phase,
+every task filter, the inline editor, the error banners — through
+`ImageRenderer` and asserts output.
+
+**Why.** No amount of domain testing catches a crash inside a `body`: a
+duplicate `ForEach` identity, a force-unwrap, a binding into a stale value. 14
+rendering tests catch those in a second.
+
+`ImageRenderer` rather than a hosted `NSWindow`: hosting a window in the test
+process crashed with a segmentation fault, and `ImageRenderer` needs no window
+server session and leaves nothing behind between tests.
+
+---
+
 ## Open questions for later phases
 
-- **Mini Activity mode** (plan §3.3) needs a producer. It should arrive with the
-  first live activity — Pomodoro countdown or music playback — as a third
-  `IslandState` plus a size in `PanelLayout`, not as an empty mode now.
+- **Mini Activity mode** (plan §3.3) is partly answered by the compact
+  accessories (decision 19). Revisit it in Phase 3 with music as a second live
+  activity, as a third `IslandState` plus a size in `PanelLayout`.
 - **Hover-to-peek** is not implemented. The compact bar only brightens its
   chevron on hover; opening still needs a click.
 - **Per-display islands.** One island on one display today. Multiple displays
   are *handled* (geometry re-resolves, the island follows the chosen display),
   but if simultaneous islands are wanted, `NotchWindowController` becomes one
   instance per display and `ScreenSelection` becomes a filter.
-- **Persistence** (`IslandMetrics`, theme, chosen display) is Phase 4's.
+- **Keyboard focus on expand.** The panel is non-activating, so clicking the
+  island gives it key focus without disturbing the foreground app — which is
+  what the design guidelines ask for. If the panel fails to become key, the
+  window controller falls back to activating the app so the dashboard can still
+  be typed into. `IslandMetrics.activatesAppOnExpand` forces that behaviour on
+  if the fallback ever proves unreliable.
+- **Task search and bulk editing.** The list is a day's work, not an inbox. If
+  task counts grow past a screenful, filtering by category and a search field
+  are the next things it needs.
+- **Settings** (`IslandMetrics`, theme, chosen display, reminder lead time) is
+  Phase 4's. Pomodoro durations and the cycle length are already editable in the
+  Focus tab and persisted; the rest are still code-level defaults.
+- **Recurring-event identity.** Each occurrence of a repeating event is
+  identified by `eventIdentifier` plus its start date, which is enough for list
+  identity but not for editing a single occurrence. Editing events is not in
+  scope yet.
+- **Statistics beyond today** (plan §5, Focus Statistics) is a query away:
+  `PomodoroSessionStoring.sessions(from:to:)` already exists and is tested, and
+  nothing consumes it yet.

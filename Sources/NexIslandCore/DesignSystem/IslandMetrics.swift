@@ -10,7 +10,7 @@ public struct IslandMetrics: Equatable, Sendable {
     // MARK: Compact
 
     /// Readable strip either side of the physical notch.
-    public var compactShoulderWidth: CGFloat = 92
+    public var compactShoulderWidth: CGFloat = 116
 
     /// Floor for the compact height, in case a display reports an unusually
     /// short menu bar.
@@ -18,8 +18,8 @@ public struct IslandMetrics: Equatable, Sendable {
 
     // MARK: Expanded
 
-    public var expandedWidth: CGFloat = 640
-    public var expandedHeight: CGFloat = 248
+    public var expandedWidth: CGFloat = 700
+    public var expandedHeight: CGFloat = 360
 
     // MARK: Fallback (Macs without a notch)
 

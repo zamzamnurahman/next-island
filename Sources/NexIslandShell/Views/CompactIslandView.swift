@@ -30,8 +30,11 @@ struct CompactIslandView: View {
 
     private var notchedLayout: some View {
         HStack(spacing: 0) {
-            clock
-                .frame(maxWidth: .infinity)
+            HStack(spacing: 8) {
+                clock
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity)
 
             // The hardware notch. Nothing drawn here is visible.
             Color.clear
@@ -40,7 +43,7 @@ struct CompactIslandView: View {
             trailingAccessories
                 .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 12)
     }
 
     private var pillLayout: some View {
@@ -72,11 +75,10 @@ struct CompactIslandView: View {
     }
 
     private var trailingAccessories: some View {
-        HStack(spacing: 6) {
-            ForEach(viewModel.modules.modules, id: \.id) { module in
-                if let accessory = module.compactAccessory() {
-                    accessory
-                }
+        HStack(spacing: 8) {
+            Spacer(minLength: 0)
+            ForEach(viewModel.compactAccessories(), id: \.id) { accessory in
+                accessory.view
             }
             expandChevron
         }

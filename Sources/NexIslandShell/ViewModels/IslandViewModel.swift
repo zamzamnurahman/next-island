@@ -21,8 +21,13 @@ public final class IslandViewModel {
     public var theme: IslandTheme
     public var isHovering: Bool = false
 
-    /// Registered productivity modules. Empty in Phase 1.
+    /// Registered productivity modules.
     public let modules: IslandModuleRegistry
+
+    /// Which module the dashboard is showing. `nil` falls back to the first
+    /// registered module, so a stored id from a build that had more modules
+    /// cannot leave the dashboard blank.
+    public var selectedModuleID: String?
 
     // MARK: Intent
 
@@ -31,14 +36,46 @@ public final class IslandViewModel {
     public var onRedetectDisplay: (() -> Void)?
     public var onQuit: (() -> Void)?
 
+    /// Fired when the user picks a dashboard tab, so the choice can be stored.
+    public var onSelectModule: ((String) -> Void)?
+
     public init(
         metrics: IslandMetrics = .default,
         theme: IslandTheme = .dark,
-        modules: IslandModuleRegistry = IslandModuleRegistry()
+        modules: IslandModuleRegistry = IslandModuleRegistry(),
+        selectedModuleID: String? = nil
     ) {
         self.metrics = metrics
         self.theme = theme
         self.modules = modules
+        self.selectedModuleID = selectedModuleID
+    }
+
+    // MARK: Module selection
+
+    /// The module whose content the dashboard should render.
+    public var selectedModule: (any IslandModule)? {
+        if let selectedModuleID, let module = modules.module(id: selectedModuleID) {
+            return module
+        }
+        return modules.modules.first
+    }
+
+    public func selectModule(id: String) {
+        guard selectedModuleID != id else { return }
+        selectedModuleID = id
+        onSelectModule?(id)
+    }
+
+    /// Accessories to show beside the notch, highest priority first and capped
+    /// to what the shoulders can actually fit.
+    public func compactAccessories(limit: Int = 2) -> [(id: String, view: AnyView)] {
+        modules.compactOrder
+            .compactMap { module in
+                module.compactAccessory().map { (id: module.id, view: $0) }
+            }
+            .prefix(limit)
+            .map { $0 }
     }
 
     // MARK: Derived layout

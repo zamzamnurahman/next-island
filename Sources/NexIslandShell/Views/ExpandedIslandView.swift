@@ -3,10 +3,9 @@ import SwiftUI
 
 /// The productivity dashboard.
 ///
-/// Phase 1 ships the frame it lives in: a header, the resolved display geometry
-/// (so detection can be verified on real hardware), and the region registered
-/// modules will occupy. No feature placeholders — Todo, Calendar, Pomodoro and
-/// Music arrive as real `IslandModule`s in Phases 2 and 3.
+/// The shell owns the chrome — brand, clock, tab bar, window controls, footer —
+/// and nothing else. The body of the dashboard is whatever the selected module
+/// renders, which is why adding a feature needs no change in this file.
 struct ExpandedIslandView: View {
 
     let viewModel: IslandViewModel
@@ -14,8 +13,16 @@ struct ExpandedIslandView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
+
+            if viewModel.modules.modules.count > 1 {
+                ModuleTabBar(viewModel: viewModel)
+                    .padding(.bottom, 10)
+            }
+
             Divider().overlay(viewModel.theme.hairline)
+
             moduleRegion
+
             footer
         }
         .padding(.horizontal, 18)
@@ -81,30 +88,19 @@ struct ExpandedIslandView: View {
         }
     }
 
-    // MARK: Modules
+    // MARK: Module content
 
     private var moduleRegion: some View {
         Group {
-            if viewModel.modules.isEmpty {
-                emptyModuleState
+            if let module = viewModel.selectedModule {
+                module.expandedContent()
+                    .id(module.id)
             } else {
-                moduleGrid
+                emptyModuleState
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.top, 12)
-    }
-
-    private var moduleGrid: some View {
-        LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 180), spacing: 12)],
-            alignment: .leading,
-            spacing: 12
-        ) {
-            ForEach(viewModel.modules.modules, id: \.id) { module in
-                module.expandedContent()
-            }
-        }
     }
 
     private var emptyModuleState: some View {
@@ -137,5 +133,62 @@ struct ExpandedIslandView: View {
         .font(.system(size: 10))
         .foregroundStyle(viewModel.theme.textSecondary)
         .padding(.top, 10)
+    }
+}
+
+/// Tab strip across the registered modules.
+private struct ModuleTabBar: View {
+
+    let viewModel: IslandViewModel
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(viewModel.modules.modules, id: \.id) { module in
+                ModuleTab(
+                    title: module.title,
+                    systemImage: module.systemImage,
+                    isSelected: viewModel.selectedModule?.id == module.id,
+                    theme: viewModel.theme
+                ) {
+                    withAnimation(IslandAnimation.content) {
+                        viewModel.selectModule(id: module.id)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+private struct ModuleTab: View {
+
+    let title: String
+    let systemImage: String
+    let isSelected: Bool
+    let theme: IslandTheme
+    let action: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 10, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 11, weight: .medium))
+            }
+            .foregroundStyle(isSelected ? theme.textPrimary : theme.textSecondary)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background {
+                Capsule(style: .continuous)
+                    .fill(Color.white.opacity(isSelected ? 0.14 : (isHovering ? 0.07 : 0)))
+            }
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            withAnimation(IslandAnimation.hover) { isHovering = hovering }
+        }
     }
 }

@@ -122,9 +122,18 @@ public final class NotchWindowController: NSObject {
             )
             panel.isKeyEligible = true
             panel.makeKeyAndOrderFront(nil)
-            if metrics.activatesAppOnExpand {
+
+            // The dashboard has text fields, so it genuinely needs the
+            // keyboard. A non-activating panel normally takes key focus
+            // without disturbing the foreground app; if it did not — the
+            // expansion came from somewhere other than a click on the island —
+            // fall back to activating, rather than leaving a dashboard that
+            // cannot be typed into.
+            if metrics.activatesAppOnExpand || !panel.isKeyWindow {
                 NSApp.activate()
+                panel.makeKeyAndOrderFront(nil)
             }
+
             onStateChange?(newState)
 
         case .compact:

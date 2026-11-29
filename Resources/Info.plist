@@ -24,6 +24,12 @@
     <string>14.0</string>
     <key>LSUIElement</key>
     <true/>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>NexIsland shows today's agenda and counts down to your next event in the notch. Your calendar data stays on this Mac.</string>
+    <key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+    <string>NexIsland adds events you create from the notch to your default calendar.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>NexIsland shows today's agenda and counts down to your next event in the notch. Your calendar data stays on this Mac.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSSupportsAutomaticTermination</key>
