@@ -80,10 +80,17 @@ public final class EventKitCalendarProvider: NSObject, CalendarEventProviding {
     public func requestAccess() async -> CalendarAccess {
         guard isAvailable else { return access }
 
-        do {
-            _ = try await store.requestFullAccessToEvents()
-        } catch {
-            IslandLog.app.error("Calendar access request failed: \(error.localizedDescription, privacy: .public)")
+        // The callback form, not the async one: before the macOS 26 SDK
+        // `EKEventStore` is not `Sendable`, and awaiting its async method from
+        // the main actor would send the store across isolation. Only a
+        // message string comes back here.
+        let failure: String? = await withCheckedContinuation { continuation in
+            store.requestFullAccessToEvents { _, error in
+                continuation.resume(returning: error?.localizedDescription)
+            }
+        }
+        if let failure {
+            IslandLog.app.error("Calendar access request failed: \(failure, privacy: .public)")
         }
 
         refreshAccess()
