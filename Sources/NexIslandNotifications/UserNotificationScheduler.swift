@@ -40,8 +40,15 @@ public final class UserNotificationScheduler: NSObject, IslandNotificationSchedu
 
     public func refreshAuthorization() async {
         guard isAvailable else { return }
-        let settings = await UNUserNotificationCenter.current().notificationSettings()
-        authorization = Self.map(settings.authorizationStatus)
+        // Only the status crosses back, not the settings object: before the
+        // macOS 26 SDK `UNNotificationSettings` is not `Sendable`, and Swift 6
+        // refuses to return it from the system's executor.
+        let status: UNAuthorizationStatus = await withCheckedContinuation { continuation in
+            UNUserNotificationCenter.current().getNotificationSettings { settings in
+                continuation.resume(returning: settings.authorizationStatus)
+            }
+        }
+        authorization = Self.map(status)
     }
 
     @discardableResult
