@@ -70,6 +70,18 @@ public final class UserDefaultsPreferencesStore: PreferencesStoring {
         set { encode(newValue, forKey: Key.islandSettings) }
     }
 
+    public func codableValue<Value: Codable>(_ type: Value.Type, forKey key: String) -> Value? {
+        decode(type, forKey: "feature." + key)
+    }
+
+    public func setCodableValue<Value: Codable>(_ value: Value?, forKey key: String) {
+        guard let value else {
+            defaults.removeObject(forKey: "feature." + key)
+            return
+        }
+        encode(value, forKey: "feature." + key)
+    }
+
     // MARK: Coding
 
     private func decode<Value: Decodable>(_ type: Value.Type, forKey key: String) -> Value? {

@@ -200,3 +200,49 @@ final class StoreRoundTripTests: XCTestCase {
         )
     }
 }
+
+@MainActor
+final class NoteStoreTests: XCTestCase {
+
+    func testNotesRoundTripAndUpdateInPlace() throws {
+        let stack = try IslandDataStack(inMemory: true)
+        let store = SwiftDataNoteStore(stack: stack)
+        var note = Note(body: "First draft", createdAt: Date(timeIntervalSince1970: 100))
+        try store.save(note)
+
+        note.body = "Second draft"
+        note.isPinned = true
+        note.updatedAt = Date(timeIntervalSince1970: 200)
+        try store.save(note)
+
+        let loaded = try store.loadNotes()
+        XCTAssertEqual(loaded, [note])
+
+        try store.delete(id: note.id)
+        XCTAssertTrue(try store.loadNotes().isEmpty)
+    }
+
+    func testFeatureValuesRoundTripThroughPreferences() {
+        let suite = "NexIslandTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = UserDefaultsPreferencesStore(defaults: defaults)
+        store.setCodableValue(TemperatureUnit.fahrenheit, forKey: "weather.unit")
+        XCTAssertEqual(UserDefaultsPreferencesStore(defaults: defaults).codableValue(TemperatureUnit.self, forKey: "weather.unit"), .fahrenheit)
+
+        store.setCodableValue(Optional<TemperatureUnit>.none, forKey: "weather.unit")
+        XCTAssertNil(store.codableValue(TemperatureUnit.self, forKey: "weather.unit"))
+    }
+
+    func testIslandSettingsPersist() {
+        let suite = "NexIslandTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = UserDefaultsPreferencesStore(defaults: defaults)
+        XCTAssertEqual(store.islandSettings, .default)
+        store.islandSettings = IslandSettings(accent: .green, hiddenModules: ["music"])
+        XCTAssertEqual(UserDefaultsPreferencesStore(defaults: defaults).islandSettings.accent, .green)
+    }
+}

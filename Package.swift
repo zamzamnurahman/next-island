@@ -44,7 +44,14 @@ let package = Package(
             dependencies: ["NexIslandCore"]
         ),
 
-        /// Launch at login (SMAppService) and the global shortcut (Carbon).
+        /// Open-Meteo weather adapter.
+        .target(
+            name: "NexIslandWeatherService",
+            dependencies: ["NexIslandCore"]
+        ),
+
+        /// Launch at login (SMAppService), the global shortcut (Carbon), kernel
+        /// metrics and the pasteboard.
         .target(
             name: "NexIslandSystem",
             dependencies: ["NexIslandCore"]
@@ -95,6 +102,14 @@ let package = Package(
             dependencies: ["NexIslandCore", "NexIslandShell"]
         ),
 
+        .target(name: "NexIslandWeather", dependencies: ["NexIslandCore", "NexIslandShell"]),
+        .target(name: "NexIslandNotes", dependencies: ["NexIslandCore", "NexIslandShell"]),
+        .target(name: "NexIslandSystemMonitor", dependencies: ["NexIslandCore", "NexIslandShell"]),
+        .target(name: "NexIslandClipboard", dependencies: ["NexIslandCore", "NexIslandShell"]),
+        /// Daily Summary + Focus Statistics. Reads other features' data through
+        /// their ports, never through the features.
+        .target(name: "NexIslandInsights", dependencies: ["NexIslandCore", "NexIslandShell"]),
+
         /// The settings window. Depends on Core only: it edits settings and
         /// talks to system ports, and never touches a feature.
         .target(
@@ -120,7 +135,13 @@ let package = Package(
                 "NexIslandCalendar",
                 "NexIslandPomodoro",
                 "NexIslandMusic",
-                "NexIslandSettings"
+                "NexIslandSettings",
+                "NexIslandWeatherService",
+                "NexIslandWeather",
+                "NexIslandNotes",
+                "NexIslandSystemMonitor",
+                "NexIslandClipboard",
+                "NexIslandInsights"
             ]
         ),
 
@@ -137,6 +158,10 @@ let package = Package(
         .testTarget(
             name: "NexIslandPersistenceTests",
             dependencies: ["NexIslandPersistence", "NexIslandCore"]
+        ),
+        .testTarget(
+            name: "NexIslandWeatherServiceTests",
+            dependencies: ["NexIslandWeatherService", "NexIslandCore"]
         ),
         .testTarget(
             name: "NexIslandSystemTests",
@@ -161,7 +186,12 @@ let package = Package(
                 "NexIslandPomodoro",
                 "NexIslandMusic",
                 "NexIslandSettings",
-                "NexIslandSystem"
+                "NexIslandSystem",
+                "NexIslandWeather",
+                "NexIslandNotes",
+                "NexIslandSystemMonitor",
+                "NexIslandClipboard",
+                "NexIslandInsights"
             ]
         )
     ]

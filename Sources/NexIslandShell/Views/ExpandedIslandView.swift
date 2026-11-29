@@ -172,11 +172,15 @@ private struct ModuleTabBar: View {
 
     var body: some View {
         HStack(spacing: 6) {
+            // Past five tabs the labels no longer fit beside each other at a
+            // readable size, so the bar goes icon-only; titles move to help.
+            let compact = viewModel.visibleModules.count > 5
             ForEach(viewModel.visibleModules, id: \.id) { module in
                 ModuleTab(
                     title: module.title,
                     systemImage: module.systemImage,
                     isSelected: viewModel.selectedModule?.id == module.id,
+                    showsTitle: !compact || viewModel.selectedModule?.id == module.id,
                     theme: viewModel.theme
                 ) {
                     withAnimation(IslandAnimation.content) {
@@ -194,6 +198,7 @@ private struct ModuleTab: View {
     let title: String
     let systemImage: String
     let isSelected: Bool
+    var showsTitle: Bool = true
     let theme: IslandTheme
     let action: () -> Void
 
@@ -204,8 +209,10 @@ private struct ModuleTab: View {
             HStack(spacing: 5) {
                 Image(systemName: systemImage)
                     .font(.system(size: 10, weight: .semibold))
-                Text(title)
-                    .font(.system(size: 11, weight: .medium))
+                if showsTitle {
+                    Text(title)
+                        .font(.system(size: 11, weight: .medium))
+                }
             }
             .foregroundStyle(isSelected ? theme.textPrimary : theme.textSecondary)
             .padding(.horizontal, 9)
@@ -216,6 +223,8 @@ private struct ModuleTab: View {
             }
         }
         .buttonStyle(.plain)
+        .help(title)
+        .accessibilityLabel(title)
         .onHover { hovering in
             withAnimation(IslandAnimation.hover) { isHovering = hovering }
         }

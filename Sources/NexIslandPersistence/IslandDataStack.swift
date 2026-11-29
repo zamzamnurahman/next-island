@@ -17,9 +17,12 @@ public final class IslandDataStack {
     ///   - storeURL: Where to keep the store. Defaults to Application Support.
     ///   - inMemory: Used by tests, so they never touch the user's data.
     public init(storeURL: URL? = nil, inMemory: Bool = false) throws {
+        // Adding an entity is a lightweight migration SwiftData performs on
+        // open, so Phase 5's notes join an existing Phase 2 store untouched.
         let schema = Schema([
             TodoTaskRecord.self,
-            PomodoroSessionRecord.self
+            PomodoroSessionRecord.self,
+            NoteRecord.self
         ])
 
         let configuration: ModelConfiguration

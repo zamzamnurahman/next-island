@@ -22,4 +22,10 @@ public protocol PreferencesStoring: AnyObject {
 
     /// Appearance, module layout, shortcut and alert preferences.
     var islandSettings: IslandSettings { get set }
+
+    /// Small per-feature values (a chosen city, a switch), under a namespaced
+    /// key such as `weather.location`. Lets a new feature persist a scalar
+    /// without widening this protocol each time.
+    func codableValue<Value: Codable>(_ type: Value.Type, forKey key: String) -> Value?
+    func setCodableValue<Value: Codable>(_ value: Value?, forKey key: String)
 }

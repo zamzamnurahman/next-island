@@ -3,10 +3,10 @@
 > Your productivity, right at the notch.
 
 A native macOS productivity companion that lives in the MacBook notch area.
-This repository contains **Phase 1 — Project Foundation** and **Phase 2 —
-Productivity Core**, **Phase 3 — Music** and **Phase 4 — Customization**: a
-working floating notch interface with Tasks, Calendar, Focus and Music modules,
-local persistence, notifications and a settings window.
+This repository contains Phases 1–5 of the plan: a working floating notch
+interface with nine modules — Today, Tasks, Calendar, Focus, Music, Notes,
+Weather, System and Clipboard — local persistence, notifications and a settings
+window.
 
 ## Status
 
@@ -16,10 +16,10 @@ local persistence, notifications and a settings window.
 | 2 | Todo, Calendar, Pomodoro, persistence, notifications, navigation | ✅ Done |
 | 3 | Music integration (Apple Music, Spotify) | ✅ Done |
 | 4 | Settings, theming, shortcuts, launch at login | ✅ Done |
-| 5 | Weather, Notes, System Monitor, Clipboard, statistics | Not started |
+| 5 | Weather, Notes, System Monitor, Clipboard, statistics | ✅ Done |
 | 6 | Testing, optimization, signing, notarization | Not started |
 
-243 unit tests cover the domain rules, the stores, the adapters, the feature
+318 unit tests cover the domain rules, the stores, the adapters, the feature
 modules and the SwiftUI bodies.
 
 ## Requirements
@@ -90,7 +90,16 @@ Every prompt is asked for at the moment it is first needed, never at launch:
   control or **Connect** in the Music tab. Following what is playing needs no
   permission at all; only artwork, an exact position and the controls do.
 
-All data stays on the Mac. There is no account, no backend and no network use.
+There is no account and no backend. Everything you create stays on the Mac.
+Only two features touch the network, and only when used:
+
+- **Weather** sends the city you search for to Open-Meteo, then the chosen
+  place's coordinates. No API key, no cookies.
+- **Music** downloads Spotify's cover art from Spotify's image CDN, as Spotify
+  itself does.
+
+Clipboard history is opt-in, kept in memory only, never written to disk, and
+skips anything a password manager marks as secret.
 
 ## What it does
 
@@ -168,6 +177,28 @@ item, or ⌘,. Changes apply as they are made.
 - **Launch at login** through `SMAppService`, including the case where macOS
   wants the user to approve it in Login Items.
 
+### Today, Notes, Weather, System, Clipboard (Phase 5)
+
+- **Today** — the first tab. A daily summary (tasks done and open, overdue
+  work, focus time, events left and the next one) and a week of focus as a
+  bar chart, with a streak and the best day. It reads the Tasks, Focus and
+  Calendar data through their ports and depends on none of those modules.
+- **Notes** — quick notes whose first line is the title, with search, pins and
+  autosave a moment after you stop typing. ⌘N for a new note. A note left
+  empty is discarded rather than kept as a blank row.
+- **Weather** — pick a city once; current conditions, the next hours and five
+  days. Cached, so it shows instantly on launch; refreshed when the dashboard
+  opens if older than 30 minutes, and once an hour for the compact bar.
+- **System** — CPU with a history, memory as Activity Monitor counts it,
+  network throughput and battery, straight from the kernel with no permission.
+  It samples every two seconds **only while the tab is on screen**. A low,
+  discharging battery appears in the compact bar.
+- **Clipboard** — the last 30 text clips: click to copy again, pin to keep,
+  search. Off until you turn it on.
+
+With more than five modules the tab bar goes icon-only (titles on hover), and
+⌘1–⌘9 still reach every tab.
+
 ## Project layout
 
 SwiftPM requires `Sources/<TargetName>/`, so the plan's proposed folder names map
@@ -192,7 +223,8 @@ Sources/
 ├── NexIslandPersistence/   SwiftData + UserDefaults adapters
 ├── NexIslandNotifications/ UserNotifications adapter
 ├── NexIslandMusicBridge/   Apple Music + Spotify adapters
-├── NexIslandSystem/        Launch at login + global shortcut adapters
+├── NexIslandWeatherService/ Open-Meteo adapter
+├── NexIslandSystem/        Launch at login, global shortcut, kernel metrics, pasteboard
 ├── NexIslandNotch/         NSScreen → ScreenSnapshot
 ├── NexIslandShell/         Island chrome, IslandModule seam, shared components
 ├── NexIslandWindow/        The floating NSPanel
@@ -201,6 +233,11 @@ Sources/
 ├── NexIslandPomodoro/      Focus feature
 ├── NexIslandMusic/         Music feature
 ├── NexIslandSettings/      Settings window (Core only)
+├── NexIslandInsights/      Today: daily summary + focus statistics
+├── NexIslandNotes/         Notes feature
+├── NexIslandWeather/       Weather feature
+├── NexIslandSystemMonitor/ System feature
+├── NexIslandClipboard/     Clipboard feature
 └── NexIsland/              Entry point + composition root
 
 Tests/
@@ -208,7 +245,8 @@ Tests/
 ├── NexIslandNotchTests/       NSScreen mapping
 ├── NexIslandPersistenceTests/ Store round-trips, in-memory SwiftData
 ├── NexIslandMusicBridgeTests/ Player reply parsing, real AppleScript execution
-├── NexIslandSystemTests/      Hot-key registration, launch-at-login guard
+├── NexIslandSystemTests/      Hot-key, launch-at-login, live kernel and pasteboard reads
+├── NexIslandWeatherServiceTests/ Open-Meteo response parsing
 └── NexIslandFeatureTests/     Feature modules against in-memory adapters,
                                plus SwiftUI body rendering
 

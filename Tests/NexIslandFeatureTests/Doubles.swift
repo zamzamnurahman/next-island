@@ -99,6 +99,15 @@ final class InMemoryPreferencesStore: PreferencesStoring {
     var selectedModuleID: String?
     var todoFilter: TodoFilter = .today
     var islandSettings: IslandSettings = .default
+    private var values: [String: Data] = [:]
+
+    func codableValue<Value: Codable>(_ type: Value.Type, forKey key: String) -> Value? {
+        values[key].flatMap { try? JSONDecoder().decode(type, from: $0) }
+    }
+
+    func setCodableValue<Value: Codable>(_ value: Value?, forKey key: String) {
+        values[key] = value.flatMap { try? JSONEncoder().encode($0) }
+    }
 }
 
 /// In-memory task store, including a failure mode so error handling can be
@@ -243,5 +252,66 @@ final class StubMusicProvider: MusicProviding {
         nowPlaying = track
         self.status = status ?? (track == nil ? .stopped : .active)
         handler?(source)
+    }
+}
+
+final class StubWeatherProvider: WeatherProviding, @unchecked Sendable {
+    // Touched only from @MainActor tests.
+    var places: [WeatherLocation] = []
+    var report: WeatherReport?
+    var failure: Error?
+    private(set) var reportRequests = 0
+    private(set) var searches: [String] = []
+
+    func searchLocations(matching query: String) async throws -> [WeatherLocation] {
+        searches.append(query)
+        if let failure { throw failure }
+        return places
+    }
+
+    func report(for location: WeatherLocation, unit: TemperatureUnit) async throws -> WeatherReport {
+        reportRequests += 1
+        if let failure { throw failure }
+        var value = report ?? WeatherReport(location: location, unit: unit, fetchedAt: Date(), temperature: 21, condition: .clear, isDay: true)
+        value.location = location
+        value.unit = unit
+        return value
+    }
+}
+
+@MainActor
+final class InMemoryNoteStore: NoteStoring {
+    private(set) var notes: [UUID: Note] = [:]
+    private(set) var saveCount = 0
+    func loadNotes() throws -> [Note] { Array(notes.values) }
+    func save(_ note: Note) throws { saveCount += 1; notes[note.id] = note }
+    func delete(id: UUID) throws { notes[id] = nil }
+}
+
+@MainActor
+final class StubPasteboard: PasteboardAccessing {
+    private(set) var changeCount = 0
+    var content: PasteboardRead = .unsupported
+
+    func read() -> PasteboardRead { content }
+    func write(_ text: String) { content = .text(text); changeCount += 1 }
+
+    /// Something else copied.
+    func externalCopy(_ value: PasteboardRead) { content = value; changeCount += 1 }
+}
+
+@MainActor
+final class StubSampler: SystemMetricsSampling {
+    var samples: [SystemSample] = []
+    private var index = 0
+    func sample() -> SystemSample {
+        defer { index = min(index + 1, samples.count - 1) }
+        return samples[index]
+    }
+
+    static func make(at seconds: TimeInterval, busy: UInt64, idle: UInt64, battery: SystemSample.Battery? = nil) -> SystemSample {
+        SystemSample(timestamp: Date(timeIntervalSince1970: seconds), cpu: .init(user: busy, system: 0, idle: idle, nice: 0),
+                     memoryUsed: 4_000_000_000, memoryTotal: 16_000_000_000, battery: battery,
+                     networkBytesIn: UInt64(seconds * 1000), networkBytesOut: 0)
     }
 }

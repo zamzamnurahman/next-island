@@ -1,3 +1,4 @@
+import AppKit
 import Carbon.HIToolbox
 import NexIslandCore
 import XCTest
@@ -40,5 +41,42 @@ final class SystemAdapterTests: XCTestCase {
             }
             XCTAssertNoThrow(try controller.setEnabled(true))
         }
+    }
+}
+
+@MainActor
+final class LiveSamplerTests: XCTestCase {
+
+    func testTheKernelReportsPlausibleNumbers() {
+        let sampler = MachSystemMetricsSampler()
+        let first = sampler.sample()
+        XCTAssertGreaterThan(first.cpu.total, 0)
+        XCTAssertGreaterThan(first.memoryTotal, 1_000_000_000)
+        XCTAssertGreaterThan(first.memoryUsed, 0)
+        XCTAssertLessThanOrEqual(first.memoryUsed, first.memoryTotal)
+
+        let second = sampler.sample()
+        XCTAssertGreaterThanOrEqual(second.cpu.total, first.cpu.total)
+        if let battery = second.battery {
+            XCTAssertTrue((0...1).contains(battery.level))
+        }
+    }
+
+    func testPasswordManagerClipsAreReportedAsConcealed() {
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("NexIslandTests.\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        let access = SystemPasteboard(pasteboard: pasteboard)
+
+        access.write("hello")
+        XCTAssertEqual(access.read(), .text("hello"))
+
+        pasteboard.clearContents()
+        pasteboard.declareTypes([.string, NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")], owner: nil)
+        pasteboard.setString("hunter2", forType: .string)
+        XCTAssertEqual(access.read(), .concealed)
+
+        pasteboard.clearContents()
+        pasteboard.setData(Data([1, 2]), forType: .png)
+        XCTAssertEqual(access.read(), .unsupported)
     }
 }

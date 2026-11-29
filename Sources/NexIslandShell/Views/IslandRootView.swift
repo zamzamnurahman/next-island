@@ -3,9 +3,9 @@ import SwiftUI
 
 /// Root of the island's content.
 ///
-/// Both states are always present and cross-faded rather than swapped, so the
-/// surface can spring between sizes without SwiftUI tearing down and rebuilding
-/// a subtree mid-animation. The island is pinned to the top of the hosting view
+/// The compact bar is always present; the dashboard is inserted and removed
+/// with an opacity transition, so nothing inside it runs while the island is
+/// closed. The island is pinned to the top of the hosting view
 /// because the window above it is resized in two steps (see
 /// `NotchWindowController`), and the top edge is the one that must never move.
 public struct IslandRootView: View {
@@ -32,9 +32,14 @@ public struct IslandRootView: View {
                 .opacity(viewModel.state.isExpanded ? 0 : 1)
                 .allowsHitTesting(!viewModel.state.isExpanded)
 
-            ExpandedIslandView(viewModel: viewModel)
-                .opacity(viewModel.state.isExpanded ? 1 : 0)
-                .allowsHitTesting(viewModel.state.isExpanded)
+            // Built only while expanded. Kept alive at zero opacity, the
+            // dashboard went on running everything inside it with the island
+            // closed — the selected tab's timers, its `.task`s, its
+            // animations — which is the opposite of idle.
+            if viewModel.state.isExpanded {
+                ExpandedIslandView(viewModel: viewModel)
+                    .transition(.opacity)
+            }
         }
         .frame(width: size.width, height: size.height)
         .background {

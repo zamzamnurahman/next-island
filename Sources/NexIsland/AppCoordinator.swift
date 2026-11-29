@@ -1,16 +1,22 @@
 import AppKit
 import NexIslandCalendar
+import NexIslandClipboard
 import NexIslandCore
+import NexIslandInsights
 import NexIslandMusic
 import NexIslandMusicBridge
 import NexIslandNotch
+import NexIslandNotes
 import NexIslandNotifications
 import NexIslandPersistence
 import NexIslandPomodoro
 import NexIslandSettings
 import NexIslandShell
 import NexIslandSystem
+import NexIslandSystemMonitor
 import NexIslandTodo
+import NexIslandWeather
+import NexIslandWeatherService
 import NexIslandWindow
 import SwiftUI
 
@@ -49,6 +55,9 @@ final class AppCoordinator {
     private var calendarModule: CalendarModule?
     private var pomodoroModule: PomodoroModule?
     private var musicModule: MusicModule?
+    private var insightsModule: InsightsModule?
+    private var notesModule: NotesModule?
+    private var weatherModule: WeatherModule?
 
     init(metrics: IslandMetrics = .default) {
         self.metrics = metrics
@@ -100,6 +109,7 @@ final class AppCoordinator {
     }
 
     func stop() {
+        notesModule?.flush()
         hotKey.unregister()
         windowController.stop()
         statusItem = nil
@@ -163,8 +173,11 @@ final class AppCoordinator {
     private func registerModules() {
         let stack = openDataStack()
 
+        let taskStore = SwiftDataTodoTaskStore(stack: stack)
+        let sessionStore = SwiftDataPomodoroSessionStore(stack: stack)
+
         let todo = TodoModule(
-            store: SwiftDataTodoTaskStore(stack: stack),
+            store: taskStore,
             preferences: preferences
         )
         let calendar = CalendarModule(
@@ -172,7 +185,7 @@ final class AppCoordinator {
             notifications: notifications
         )
         let pomodoro = PomodoroModule(
-            sessionStore: SwiftDataPomodoroSessionStore(stack: stack),
+            sessionStore: sessionStore,
             preferences: preferences,
             notifications: notifications
         )
@@ -183,15 +196,25 @@ final class AppCoordinator {
             ScriptingMusicProvider.spotify(runner: scriptRunner)
         ])
 
-        viewModel.modules.register(todo)
-        viewModel.modules.register(calendar)
-        viewModel.modules.register(pomodoro)
-        viewModel.modules.register(music)
+        let insights = InsightsModule(tasks: taskStore, sessions: sessionStore, calendarProvider: calendarProvider)
+        let notes = NotesModule(store: SwiftDataNoteStore(stack: stack))
+        let weather = WeatherModule(provider: OpenMeteoWeatherProvider(), preferences: preferences)
+        let system = SystemMonitorModule(sampler: MachSystemMetricsSampler())
+        let clipboard = ClipboardModule(pasteboard: SystemPasteboard(), preferences: preferences)
+
+        // Dashboard order. "Today" leads: the plan's promise is everything
+        // important at a glance, and that is the glance.
+        for module: any IslandModule in [insights, todo, calendar, pomodoro, music, notes, weather, system, clipboard] {
+            viewModel.modules.register(module)
+        }
 
         todoModule = todo
         calendarModule = calendar
         pomodoroModule = pomodoro
         musicModule = music
+        insightsModule = insights
+        notesModule = notes
+        weatherModule = weather
     }
 
     /// Opens the store on disk, falling back to memory if that fails.
@@ -225,6 +248,8 @@ final class AppCoordinator {
         calendarModule?.refresh()
         todoModule?.reload()
         musicModule?.refresh()
+        insightsModule?.refresh()
+        weatherModule?.refresh()
     }
 
     // MARK: Wiring
@@ -260,6 +285,8 @@ final class AppCoordinator {
             viewModel.state = state
             if state.isExpanded {
                 refreshModules()
+            } else {
+                notesModule?.flush()
             }
         }
         windowController.onGeometryChange = { [weak self] geometry in
